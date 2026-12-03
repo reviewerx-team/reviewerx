@@ -1,43 +1,149 @@
 import { useEffect, useState } from "react";
+import { Code2, ShieldCheck, History, Sparkles } from "lucide-react";
+import { fetchHealth, submitCodeReview } from "./api/client";
+import CodeEditor from "./components/CodeEditor";
+import ResultsPanel from "./components/ResultsPanel";
+
+const SAMPLE_SNIPPETS = {
+  python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
+  javascript: "function greet(name {\n  console.log(name);\n}\n",
+  java: 'public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello")\n  }\n}\n',
+  cpp: '#include <iostream>\nint main() {\n    std::cout << "Hi"\n    return 0;\n}\n',
+};
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState("review");
   const [health, setHealth] = useState(null);
+  const [language, setLanguage] = useState("python");
+  const [code, setCode] = useState(SAMPLE_SNIPPETS.python);
+  const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [jumpTarget, setJumpTarget] = useState(null);
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/health")
-      .then((res) => res.json())
-      .then((data) => setHealth(data))
-      .catch(() => setError("Cannot reach FastAPI backend on port 8000."));
+    fetchHealth().then(setHealth).catch(() => setHealth(null));
   }, []);
 
+  function handleLanguageChange(newLang) {
+    setLanguage(newLang);
+    setCode(SAMPLE_SNIPPETS[newLang]);
+    setResult(null);
+    setError("");
+  }
+
+  async function handleReview() {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await submitCodeReview(language, code);
+      setResult(data);
+    } catch (err) {
+      setError(err.message);
+      setResult(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div style={{ minHeight: "100vh", background: "#0f172a", color: "#f8fafc", padding: "40px", fontFamily: "system-ui, sans-serif" }}>
-      <h1 style={{ marginBottom: "8px" }}>ReviewerX — Code Review Studio</h1>
-      <p style={{ color: "#94a3b8", marginBottom: "28px" }}>Phase 0 Connection Check</p>
+    <div className="min-h-screen flex bg-[#0b1120] text-slate-100">
+      {/* Sidebar */}
+      <aside className="w-60 border-r border-slate-800/80 bg-slate-950/70 flex flex-col justify-between p-4">
+        <div>
+          <div className="flex items-center gap-2 px-2 mb-8">
+            <Sparkles className="w-5 h-5 text-blue-400" />
+            <div>
+              <div className="font-bold text-base tracking-tight">ReviewerX</div>
+              <div className="text-[11px] text-slate-400">Evidence-first code review</div>
+            </div>
+          </div>
 
-      {error && <p style={{ color: "#f87171" }}>{error}</p>}
-      {!health && !error && <p>Checking analysis engine...</p>}
-
-      {health && (
-        <div style={{ background: "#1e293b", padding: "24px", borderRadius: "12px", maxWidth: "480px" }}>
-          <p style={{ color: "#4ade80", fontWeight: 600 }}>● Analysis engine {health.status}</p>
-          <p>
-            Database:{" "}
-            <strong style={{ color: health.database_connected ? "#4ade80" : "#f87171" }}>
-              {health.database_connected ? `Connected (${health.database})` : `Error: ${health.database}`}
-            </strong>
-          </p>
-          <p style={{ marginTop: "16px", marginBottom: "8px", color: "#94a3b8" }}>Detected Language Tools:</p>
-          <ul style={{ listStyle: "none", padding: 0, margin: 0, lineHeight: 1.8 }}>
-            {Object.entries(health.tools).map(([tool, installed]) => (
-              <li key={tool}>
-                {installed ? "✅" : "⚠️"} <strong>{tool}</strong> — {installed ? "Ready" : "Not installed yet"}
-              </li>
-            ))}
-          </ul>
+          <nav className="space-y-1">
+            <button
+              onClick={() => setActiveTab("review")}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "review"
+                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                }`}
+            >
+              <Code2 className="w-4 h-4" /> Code Review
+            </button>
+            <button
+              onClick={() => setActiveTab("quality")}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "quality"
+                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                }`}
+            >
+              <ShieldCheck className="w-4 h-4" /> Code Quality
+            </button>
+            <button
+              onClick={() => setActiveTab("history")}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
+                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                }`}
+            >
+              <History className="w-4 h-4" /> History
+            </button>
+          </nav>
         </div>
-      )}
+
+        <div className="px-2 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2 h-2 rounded-full ${health ? "bg-emerald-400" : "bg-red-400"
+                }`}
+            />
+            <span className="text-slate-300">
+              {health ? "Analysis engine ready" : "Backend offline"}
+            </span>
+          </div>
+          {health && (
+            <div className="text-[11px] text-slate-400 mt-1 truncate">
+              DB: {health.database}
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-6 overflow-y-auto">
+        <header className="mb-5">
+          <h1 className="text-2xl font-bold tracking-tight">Code Review Studio</h1>
+          <p className="text-sm text-slate-400 mt-0.5">
+            Understand bugs. Fix with confidence using evidence-backed diagnostics.
+          </p>
+        </header>
+
+        {activeTab === "review" ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <CodeEditor
+              language={language}
+              onLanguageChange={handleLanguageChange}
+              code={code}
+              onCodeChange={setCode}
+              findings={result?.findings}
+              jumpTarget={jumpTarget}
+              loading={loading}
+              onReview={handleReview}
+            />
+            <ResultsPanel
+              result={result}
+              error={error}
+              loading={loading}
+              onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
+            />
+          </div>
+        ) : (
+          <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-400 text-sm">
+            {activeTab === "quality"
+              ? "Code Quality metrics (Bandit security checks + Radon complexity) will be wired up in Phase 5."
+              : "Supabase Review History & PDF report export will be wired up in Phase 5."}
+          </div>
+        )}
+      </main>
     </div>
   );
 }
