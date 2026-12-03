@@ -1,12 +1,12 @@
 import importlib.util
 import shutil
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection
 from schemas import ReviewRequest, ReviewResponse
-from analyzers.python_analyzer import analyze_python
+from analyzers.router import run_analyzer
 
-app = FastAPI(title="ReviewerX API", version="0.2.0")
+app = FastAPI(title="ReviewerX API", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,14 +36,7 @@ def health_check():
 
 @app.post("/api/review", response_model=ReviewResponse)
 def review_code(request: ReviewRequest):
-    if request.language == "python":
-        findings = analyze_python(request.code)
-    else:
-        raise HTTPException(
-            status_code=501,
-            detail=f"{request.language} analyzer is coming in Phase 2!",
-        )
-
+    findings = run_analyzer(request.language, request.code)
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
 
