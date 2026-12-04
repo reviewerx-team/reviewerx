@@ -1,18 +1,20 @@
 import importlib.util
 import os
 import shutil
+from typing import Optional
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection, get_review_history, save_review_to_db
 from schemas import ReviewRequest, ReviewResponse, VerifyRequest, VerifyResponse
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
+from services.auth import get_optional_user_id
 from services.quality_analyzer import analyze_quality
 
 load_dotenv()
 
-app = FastAPI(title="ReviewerX API", version="1.0.0")
+app = FastAPI(title="ReviewerX API", version="1.1.0")
 
 ALLOWED_ORIGINS = [
     origin.strip()
@@ -50,7 +52,10 @@ def health_check():
 
 
 @app.post("/api/review", response_model=ReviewResponse)
-def review_code(request: ReviewRequest):
+def review_code(
+    request: ReviewRequest,
+    user_id: Optional[str] = Depends(get_optional_user_id),
+):
     findings = run_analyzer(request.language, request.code)
     ai_enabled = False
     ai_summary = None
@@ -67,7 +72,6 @@ def review_code(request: ReviewRequest):
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
 
-    # Compute quality score & save review to Supabase
     quality = analyze_quality(request.language, request.code)
     save_review_to_db(
         language=request.language,
@@ -76,6 +80,7 @@ def review_code(request: ReviewRequest):
         error_count=error_count,
         warn_count=warning_count,
         quality_score=quality["maintainability_score"],
+        user_id=user_id,
     )
 
     return ReviewResponse(
@@ -126,5 +131,8 @@ def check_quality(request: ReviewRequest):
 
 
 @app.get("/api/history")
-def list_history(limit: int = 25):
-    return get_review_history(limit=limit)
+def list_history(
+    limit: int = 25,
+    user_id: Optional[str] = Depends(get_optional_user_id),
+):
+    return get_review_history(user_id=user_id, limit=limit)

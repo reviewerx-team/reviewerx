@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, ArrowUpRight, Loader2, Database } from "lucide-react";
+import { RefreshCw, ArrowUpRight, Loader2, Database, Lock } from "lucide-react";
 import { fetchHistory } from "../api/client";
 
-export default function HistoryView({ onLoadReview }) {
+export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
     const [history, setHistory] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
     async function load() {
+        if (!user) return;
         setLoading(true);
         setError("");
         try {
@@ -22,7 +23,25 @@ export default function HistoryView({ onLoadReview }) {
 
     useEffect(() => {
         load();
-    }, []);
+    }, [user]);
+
+    if (!user) {
+        return (
+            <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/80 text-center max-w-md mx-auto mt-10 space-y-3">
+                <Lock className="w-8 h-8 text-blue-400 mx-auto" />
+                <h2 className="text-lg font-semibold text-slate-100">Private Review History</h2>
+                <p className="text-sm text-slate-400">
+                    Sign in to save your code reviews privately to your own account and track your debugging progress over time.
+                </p>
+                <button
+                    onClick={onOpenAuth}
+                    className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition cursor-pointer"
+                >
+                    Sign In / Create Account
+                </button>
+            </div>
+        );
+    }
 
     const topLang = history?.stats?.by_language
         ? Object.keys(history.stats.by_language)[0] || "—"
@@ -33,7 +52,7 @@ export default function HistoryView({ onLoadReview }) {
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                     <Database className="w-4 h-4 text-emerald-400" />
-                    <span>Stored in Supabase PostgreSQL</span>
+                    <span>Private history for <strong className="text-slate-200">{user.email}</strong></span>
                 </div>
                 <button
                     onClick={load}
@@ -55,19 +74,19 @@ export default function HistoryView({ onLoadReview }) {
                 <>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Total Reviews</div>
+                            <div className="text-xs text-slate-400">Your Reviews</div>
                             <div className="text-2xl font-bold text-slate-100 mt-1">
                                 {history.stats.total_reviews}
                             </div>
                         </div>
                         <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Total Errors Caught</div>
+                            <div className="text-xs text-slate-400">Errors Caught</div>
                             <div className="text-2xl font-bold text-red-400 mt-1">
                                 {history.stats.total_errors}
                             </div>
                         </div>
                         <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Total Warnings</div>
+                            <div className="text-xs text-slate-400">Warnings Caught</div>
                             <div className="text-2xl font-bold text-amber-400 mt-1">
                                 {history.stats.total_warnings}
                             </div>
@@ -81,7 +100,7 @@ export default function HistoryView({ onLoadReview }) {
                     <div className="space-y-3">
                         {history.reviews.length === 0 ? (
                             <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/60 text-sm text-slate-400">
-                                No saved reviews yet—run a review in the Code Review tab first!
+                                No saved reviews under your account yet—run a review in the Code Review tab!
                             </div>
                         ) : (
                             history.reviews.map((rev) => (

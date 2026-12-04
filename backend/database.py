@@ -28,19 +28,24 @@ def save_review_to_db(
     error_count: int,
     warn_count: int,
     quality_score: Optional[float] = None,
+    user_id: Optional[str] = None,
 ) -> Optional[str]:
-    """Insert a review + its findings into Supabase PostgreSQL. Returns review UUID."""
+    """Insert a review + its findings for the signed-in user."""
+    if not user_id:
+        return None  # Guests can review freely without mixing into anyone's private history
+
     try:
         with engine.begin() as conn:
             row = conn.execute(
                 text(
                     """
-                    INSERT INTO reviews (language, source_code, error_count, warn_count, quality_score)
-                    VALUES (:language, :source_code, :error_count, :warn_count, :quality_score)
+                    INSERT INTO reviews (user_id, language, source_code, error_count, warn_count, quality_score)
+                    VALUES (:user_id, :language, :source_code, :error_count, :warn_count, :quality_score)
                     RETURNING id
                     """
                 ),
                 {
+                    "user_id": user_id,
                     "language": language,
                     "source_code": source_code,
                     "error_count": error_count,
@@ -78,8 +83,15 @@ def save_review_to_db(
         return None
 
 
-def get_review_history(limit: int = 25) -> dict[str, Any]:
-    """Fetch recent reviews and aggregate counts from Supabase."""
+def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any]:
+    """Fetch recent reviews and aggregate stats for a specific signed-in user."""
+    empty = {
+        "stats": {"total_reviews": 0, "total_errors": 0, "total_warnings": 0, "by_language": {}},
+        "reviews": [],
+    }
+    if not user_id:
+        return empty
+
     try:
         with engine.connect() as conn:
             rows = conn.execute(
@@ -87,11 +99,12 @@ def get_review_history(limit: int = 25) -> dict[str, Any]:
                     """
                     SELECT id, language, source_code, error_count, warn_count, quality_score, created_at
                     FROM reviews
+                    WHERE user_id = :user_id
                     ORDER BY created_at DESC
                     LIMIT :limit
                     """
                 ),
-                {"limit": limit},
+                {"user_id": user_id, "limit": limit},
             ).fetchall()
 
             stats = conn.execute(
@@ -102,8 +115,10 @@ def get_review_history(limit: int = 25) -> dict[str, Any]:
                       COALESCE(SUM(error_count), 0) AS total_errors,
                       COALESCE(SUM(warn_count), 0) AS total_warnings
                     FROM reviews
+                    WHERE user_id = :user_id
                     """
-                )
+                ),
+                {"user_id": user_id},
             ).fetchone()
 
             lang_rows = conn.execute(
@@ -111,10 +126,12 @@ def get_review_history(limit: int = 25) -> dict[str, Any]:
                     """
                     SELECT language, COUNT(*) AS count
                     FROM reviews
+                    WHERE user_id = :user_id
                     GROUP BY language
                     ORDER BY count DESC
                     """
-                )
+                ),
+                {"user_id": user_id},
             ).fetchall()
 
             return {
@@ -139,4 +156,4 @@ def get_review_history(limit: int = 25) -> dict[str, Any]:
             }
     except Exception as exc:
         print(f"[DB History Warning] {exc}")
-        return {"stats": {"total_reviews": 0, "total_errors": 0, "total_warnings": 0, "by_language": {}}, "reviews": []}
+        return empty

@@ -1,4 +1,16 @@
+import { supabase } from "./supabase";
+
 const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
+async function getAuthHeaders() {
+    const headers = { "Content-Type": "application/json" };
+    if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        const token = data?.session?.access_token;
+        if (token) headers.Authorization = `Bearer ${token}`;
+    }
+    return headers;
+}
 
 export async function fetchHealth() {
     const res = await fetch(`${API_BASE}/health`);
@@ -9,7 +21,7 @@ export async function fetchHealth() {
 export async function submitCodeReview(language, code, mode = "beginner", useAi = true) {
     const res = await fetch(`${API_BASE}/api/review`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({ language, code, mode, use_ai: useAi }),
     });
 
@@ -23,7 +35,7 @@ export async function submitCodeReview(language, code, mode = "beginner", useAi 
 export async function verifyCodeFix(language, originalCode, fixedCode) {
     const res = await fetch(`${API_BASE}/api/verify`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
             language,
             original_code: originalCode,
@@ -41,7 +53,7 @@ export async function verifyCodeFix(language, originalCode, fixedCode) {
 export async function fetchQuality(language, code) {
     const res = await fetch(`${API_BASE}/api/quality`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({ language, code }),
     });
 
@@ -50,7 +62,9 @@ export async function fetchQuality(language, code) {
 }
 
 export async function fetchHistory() {
-    const res = await fetch(`${API_BASE}/api/history`);
+    const res = await fetch(`${API_BASE}/api/history`, {
+        headers: await getAuthHeaders(),
+    });
     if (!res.ok) throw new Error(`Failed to load history (${res.status})`);
     return res.json();
 }
