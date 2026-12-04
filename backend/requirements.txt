@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-dotenv
+sqlalchemy
+psycopg[binary]
+ruff
+google-genai
+radon
+bandit

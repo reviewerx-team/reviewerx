@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import shutil
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection, get_review_history, save_review_to_db
@@ -9,11 +10,19 @@ from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
 from services.quality_analyzer import analyze_quality
 
-app = FastAPI(title="ReviewerX API", version="0.5.0")
+load_dotenv()
+
+app = FastAPI(title="ReviewerX API", version="1.0.0")
+
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
