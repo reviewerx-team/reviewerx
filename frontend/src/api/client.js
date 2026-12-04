@@ -37,3 +37,20 @@ export async function verifyCodeFix(language, originalCode, fixedCode) {
     }
     return res.json();
 }
+
+export async function fetchQuality(language, code) {
+    const res = await fetch(`${API_BASE}/api/quality`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language, code }),
+    });
+
+    if (!res.ok) throw new Error(`Quality check failed (${res.status})`);
+    return res.json();
+}
+
+export async function fetchHistory() {
+    const res = await fetch(`${API_BASE}/api/history`);
+    if (!res.ok) throw new Error(`Failed to load history (${res.status})`);
+    return res.json();
+}

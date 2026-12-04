@@ -3,12 +3,13 @@ import os
 import shutil
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from database import check_db_connection
+from database import check_db_connection, get_review_history, save_review_to_db
 from schemas import ReviewRequest, ReviewResponse, VerifyRequest, VerifyResponse
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
+from services.quality_analyzer import analyze_quality
 
-app = FastAPI(title="ReviewerX API", version="0.4.0")
+app = FastAPI(title="ReviewerX API", version="0.5.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,6 +31,8 @@ def health_check():
         "tools": {
             "python": True,
             "ruff": importlib.util.find_spec("ruff") is not None,
+            "radon": importlib.util.find_spec("radon") is not None,
+            "bandit": importlib.util.find_spec("bandit") is not None,
             "node": shutil.which("node") is not None,
             "javac": shutil.which("javac") is not None,
             "g++": shutil.which("g++") is not None,
@@ -54,6 +57,17 @@ def review_code(request: ReviewRequest):
 
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
+
+    # Compute quality score & save review to Supabase
+    quality = analyze_quality(request.language, request.code)
+    save_review_to_db(
+        language=request.language,
+        source_code=request.code,
+        findings=findings,
+        error_count=error_count,
+        warn_count=warning_count,
+        quality_score=quality["maintainability_score"],
+    )
 
     return ReviewResponse(
         language=request.language,
@@ -95,3 +109,13 @@ def verify_fix(request: VerifyRequest):
         summary=summary,
         findings=new_findings,
     )
+
+
+@app.post("/api/quality")
+def check_quality(request: ReviewRequest):
+    return analyze_quality(request.language, request.code)
+
+
+@app.get("/api/history")
+def list_history(limit: int = 25):
+    return get_review_history(limit=limit)

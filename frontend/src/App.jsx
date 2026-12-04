@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Code2, ShieldCheck, History, Sparkles } from "lucide-react";
+import { Code2, ShieldCheck, History, Sparkles, Download } from "lucide-react";
 import { fetchHealth, submitCodeReview, verifyCodeFix } from "./api/client";
 import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
+import QualityView from "./components/QualityView";
+import HistoryView from "./components/HistoryView";
 
 const SAMPLE_SNIPPETS = {
   python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
@@ -79,6 +81,39 @@ export default function App() {
     }
   }
 
+  function handleExportReport() {
+    if (!result) return;
+    const lines = [
+      `# ReviewerX Code Review Report`,
+      `- **Language:** ${result.language.toUpperCase()}`,
+      `- **Generated:** ${new Date().toLocaleString()}`,
+      `- **Summary:** ${result.error_count} error(s), ${result.warning_count} warning(s), ${result.total_findings} total finding(s)`,
+      result.ai_summary ? `- **AI Overview:** ${result.ai_summary}` : "",
+      "",
+      "## Findings",
+      ...result.findings.map(
+        (f, i) =>
+          `${i + 1}. **[${f.severity.toUpperCase()}] Line ${f.line ?? "—"} (${f.tool}${f.code ? " " + f.code : ""
+          })**: ${f.message}\n` +
+          (f.explanation ? `   - *AI Explanation:* ${f.explanation}\n` : "") +
+          (f.suggestion ? `   - *Suggested Fix:* ${f.suggestion}\n` : "")
+      ),
+      "",
+      "## Submitted Code",
+      "~~~" + result.language,
+      code,
+      "~~~",
+    ].filter(Boolean);
+
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `reviewerx-report-${result.language}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="min-h-screen flex bg-[#0b1120] text-slate-100">
       {/* Sidebar */}
@@ -96,8 +131,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("review")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "review"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <Code2 className="w-4 h-4" /> Code Review
@@ -105,8 +140,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("quality")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "quality"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <ShieldCheck className="w-4 h-4" /> Code Quality
@@ -114,8 +149,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("history")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <History className="w-4 h-4" /> History
@@ -145,20 +180,26 @@ export default function App() {
       <main className="flex-1 p-6 overflow-y-auto">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Code Review Studio</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {activeTab === "review"
+                ? "Code Review Studio"
+                : activeTab === "quality"
+                  ? "Code Quality & Security"
+                  : "Review History"}
+            </h1>
             <p className="text-sm text-slate-400 mt-0.5">
               Detect → Explain → Fix → Verify with evidence-backed diagnostics.
             </p>
           </div>
 
           {activeTab === "review" && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
                 <button
                   onClick={() => setMode("beginner")}
                   className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "beginner"
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-400 hover:text-slate-200"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-400 hover:text-slate-200"
                     }`}
                 >
                   Beginner
@@ -166,8 +207,8 @@ export default function App() {
                 <button
                   onClick={() => setMode("developer")}
                   className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "developer"
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-400 hover:text-slate-200"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-400 hover:text-slate-200"
                     }`}
                 >
                   Developer
@@ -183,11 +224,20 @@ export default function App() {
                 />
                 <span>AI Explanations</span>
               </label>
+
+              {result && (
+                <button
+                  onClick={handleExportReport}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Report
+                </button>
+              )}
             </div>
           )}
         </header>
 
-        {activeTab === "review" ? (
+        {activeTab === "review" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <CodeEditor
               language={language}
@@ -210,12 +260,29 @@ export default function App() {
               onApplyAndVerify={handleApplyAndVerify}
             />
           </div>
-        ) : (
-          <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-400 text-sm">
-            {activeTab === "quality"
-              ? "Code Quality metrics (Bandit security checks + Radon complexity) will be wired up in Phase 5."
-              : "Supabase Review History & PDF report export will be wired up in Phase 5."}
-          </div>
+        )}
+
+        {activeTab === "quality" && (
+          <QualityView
+            language={language}
+            code={code}
+            onLoadSecurityDemo={(demoCode) => {
+              setLanguage("python");
+              setCode(demoCode);
+            }}
+          />
+        )}
+
+        {activeTab === "history" && (
+          <HistoryView
+            onLoadReview={(savedLang, savedCode) => {
+              setLanguage(savedLang);
+              setCode(savedCode);
+              setResult(null);
+              setVerifyResult(null);
+              setActiveTab("review");
+            }}
+          />
         )}
       </main>
     </div>
