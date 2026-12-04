@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Code2, ShieldCheck, History, Sparkles } from "lucide-react";
-import { fetchHealth, submitCodeReview } from "./api/client";
+import { fetchHealth, submitCodeReview, verifyCodeFix } from "./api/client";
 import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
 
@@ -16,9 +16,13 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [language, setLanguage] = useState("python");
   const [code, setCode] = useState(SAMPLE_SNIPPETS.python);
+  const [mode, setMode] = useState("beginner");
+  const [useAi, setUseAi] = useState(true);
   const [result, setResult] = useState(null);
+  const [verifyResult, setVerifyResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [jumpTarget, setJumpTarget] = useState(null);
 
   useEffect(() => {
@@ -29,20 +33,49 @@ export default function App() {
     setLanguage(newLang);
     setCode(SAMPLE_SNIPPETS[newLang]);
     setResult(null);
+    setVerifyResult(null);
     setError("");
   }
 
   async function handleReview() {
     setLoading(true);
     setError("");
+    setVerifyResult(null);
     try {
-      const data = await submitCodeReview(language, code);
+      const data = await submitCodeReview(language, code, mode, useAi);
       setResult(data);
     } catch (err) {
       setError(err.message);
       setResult(null);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleApplyAndVerify(fixedCode) {
+    const previousCode = code;
+    setVerifying(true);
+    setError("");
+    try {
+      const verification = await verifyCodeFix(language, previousCode, fixedCode);
+      setCode(fixedCode);
+      setVerifyResult(verification);
+      setResult({
+        language,
+        error_count: verification.new_error_count,
+        warning_count: verification.findings.filter((f) => f.severity === "warning").length,
+        total_findings: verification.new_findings_count,
+        findings: verification.findings,
+        ai_enabled: false,
+        ai_summary: null,
+        fixed_code: null,
+        disclaimer:
+          "Findings are based on parser, compiler, or static-analysis evidence. A clean result does not prove logical correctness.",
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setVerifying(false);
     }
   }
 
@@ -63,8 +96,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("review")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "review"
-                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <Code2 className="w-4 h-4" /> Code Review
@@ -72,8 +105,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("quality")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "quality"
-                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <ShieldCheck className="w-4 h-4" /> Code Quality
@@ -81,8 +114,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("history")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
-                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <History className="w-4 h-4" /> History
@@ -110,11 +143,48 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 p-6 overflow-y-auto">
-        <header className="mb-5">
-          <h1 className="text-2xl font-bold tracking-tight">Code Review Studio</h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Understand bugs. Fix with confidence using evidence-backed diagnostics.
-          </p>
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Code Review Studio</h1>
+            <p className="text-sm text-slate-400 mt-0.5">
+              Detect → Explain → Fix → Verify with evidence-backed diagnostics.
+            </p>
+          </div>
+
+          {activeTab === "review" && (
+            <div className="flex items-center gap-3">
+              <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
+                <button
+                  onClick={() => setMode("beginner")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "beginner"
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-400 hover:text-slate-200"
+                    }`}
+                >
+                  Beginner
+                </button>
+                <button
+                  onClick={() => setMode("developer")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "developer"
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-400 hover:text-slate-200"
+                    }`}
+                >
+                  Developer
+                </button>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useAi}
+                  onChange={(e) => setUseAi(e.target.checked)}
+                  className="accent-blue-500"
+                />
+                <span>AI Explanations</span>
+              </label>
+            </div>
+          )}
         </header>
 
         {activeTab === "review" ? (
@@ -131,9 +201,13 @@ export default function App() {
             />
             <ResultsPanel
               result={result}
+              verifyResult={verifyResult}
+              originalCode={code}
               error={error}
               loading={loading}
+              verifying={verifying}
               onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
+              onApplyAndVerify={handleApplyAndVerify}
             />
           </div>
         ) : (

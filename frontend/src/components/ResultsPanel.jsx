@@ -1,6 +1,23 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Wrench,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 
-export default function ResultsPanel({ result, error, loading, onSelectLine }) {
+export default function ResultsPanel({
+  result,
+  verifyResult,
+  originalCode,
+  error,
+  loading,
+  verifying,
+  onSelectLine,
+  onApplyAndVerify,
+}) {
   const hasErrors = result && result.error_count > 0;
   const hasWarnings = result && !hasErrors && result.warning_count > 0;
   const isClean = result && result.total_findings === 0;
@@ -9,9 +26,16 @@ export default function ResultsPanel({ result, error, loading, onSelectLine }) {
     <div className="flex flex-col rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden h-[560px]">
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
         <span className="text-sm font-semibold text-slate-200">Review Results</span>
-        {result && (
-          <span className="text-xs font-medium text-emerald-400">Analysis complete</span>
-        )}
+        <div className="flex items-center gap-2">
+          {result?.ai_enabled && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              <Sparkles className="w-3 h-3" /> AI Explained
+            </span>
+          )}
+          {result && (
+            <span className="text-xs font-medium text-emerald-400">Analysis complete</span>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -21,16 +45,35 @@ export default function ResultsPanel({ result, error, loading, onSelectLine }) {
           </div>
         )}
 
+        {verifyResult && (
+          <div
+            className={`p-3.5 rounded-lg border text-sm ${
+              verifyResult.verified
+                ? "border-emerald-500/50 bg-emerald-950/40 text-emerald-100"
+                : "border-amber-500/50 bg-amber-950/40 text-amber-100"
+            }`}
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>Fix Verification</span>
+            </div>
+            <p className="text-xs mt-1 text-slate-200">{verifyResult.summary}</p>
+          </div>
+        )}
+
         {!result && !error && !loading && (
-          <div className="h-full flex items-center justify-center text-center text-slate-500 text-sm px-6">
-            Select a language, paste or edit code on the left, and click{" "}
-            <strong className="text-slate-300 mx-1">Review Code</strong> to run static analysis.
+          <div className="h-full flex items-center justify-center text-center text-slate-500 text-sm px-8">
+            <p>
+              Select a language, paste or edit code on the left, and click{" "}
+              <strong className="text-slate-300">Review Code</strong> to run static analysis.
+            </p>
           </div>
         )}
 
         {loading && (
-          <div className="h-full flex items-center justify-center text-slate-400 text-sm">
-            Running deterministic analyzers...
+          <div className="h-full flex items-center justify-center gap-2 text-slate-400 text-sm">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Running static analyzers &amp; AI explanation...</span>
           </div>
         )}
 
@@ -54,8 +97,45 @@ export default function ResultsPanel({ result, error, loading, onSelectLine }) {
                   {result.warning_count} warning(s), {result.total_findings} finding(s)
                 </span>
               </div>
-              <p className="text-xs text-slate-300/80 mt-1.5">{result.disclaimer}</p>
+              {result.ai_summary && (
+                <p className="text-xs text-slate-200 mt-1.5">{result.ai_summary}</p>
+              )}
+              <p className="text-[11px] text-slate-400 mt-1.5">{result.disclaimer}</p>
             </div>
+
+            {result.fixed_code && (
+              <div className="p-3.5 rounded-lg border border-indigo-500/30 bg-indigo-950/20 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-300">
+                    <Wrench className="w-3.5 h-3.5" />
+                    <span>AI Suggested Fix (Preview)</span>
+                  </div>
+                  <button
+                    onClick={() => onApplyAndVerify(result.fixed_code)}
+                    disabled={verifying}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
+                  >
+                    {verifying ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    )}
+                    {verifying ? "Verifying..." : "Apply Fix & Re-Verify"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
+                  <div className="rounded-md bg-slate-950/90 border border-red-500/20 p-2 overflow-x-auto">
+                    <div className="text-red-400 font-sans font-semibold mb-1">Before</div>
+                    <pre className="text-slate-400 whitespace-pre">{originalCode}</pre>
+                  </div>
+                  <div className="rounded-md bg-slate-950/90 border border-emerald-500/30 p-2 overflow-x-auto">
+                    <div className="text-emerald-400 font-sans font-semibold mb-1">Proposed Fix</div>
+                    <pre className="text-emerald-200 whitespace-pre">{result.fixed_code}</pre>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {result.findings.map((f, idx) => (
               <div
@@ -93,9 +173,20 @@ export default function ResultsPanel({ result, error, loading, onSelectLine }) {
 
                 <p className="text-sm text-slate-100 font-medium">{f.message}</p>
 
+                {f.explanation && (
+                  <div className="p-2.5 rounded-md bg-indigo-950/30 border border-indigo-500/25 text-xs text-indigo-100">
+                    <span className="font-semibold text-indigo-300 block mb-0.5">
+                      AI Explanation
+                    </span>
+                    {f.explanation}
+                  </div>
+                )}
+
                 {f.suggestion && (
                   <div className="p-2.5 rounded-md bg-slate-900 border border-slate-800 text-xs text-slate-300">
-                    <span className="font-semibold text-slate-200 block mb-0.5">Suggestion</span>
+                    <span className="font-semibold text-slate-200 block mb-0.5">
+                      Suggested Fix
+                    </span>
                     {f.suggestion}
                   </div>
                 )}

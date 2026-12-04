@@ -1,12 +1,14 @@
 import importlib.util
+import os
 import shutil
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection
-from schemas import ReviewRequest, ReviewResponse
+from schemas import ReviewRequest, ReviewResponse, VerifyRequest, VerifyResponse
 from analyzers.router import run_analyzer
+from services.ai_explainer import enrich_with_ai
 
-app = FastAPI(title="ReviewerX API", version="0.3.0")
+app = FastAPI(title="ReviewerX API", version="0.4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,6 +26,7 @@ def health_check():
         "status": "ready",
         "database_connected": db_ok,
         "database": db_info,
+        "ai_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "tools": {
             "python": True,
             "ruff": importlib.util.find_spec("ruff") is not None,
@@ -37,6 +40,18 @@ def health_check():
 @app.post("/api/review", response_model=ReviewResponse)
 def review_code(request: ReviewRequest):
     findings = run_analyzer(request.language, request.code)
+    ai_enabled = False
+    ai_summary = None
+    fixed_code = None
+
+    if request.use_ai and findings:
+        findings, ai_enabled, ai_summary, fixed_code = enrich_with_ai(
+            language=request.language,
+            code=request.code,
+            findings=findings,
+            mode=request.mode,
+        )
+
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
 
@@ -46,4 +61,37 @@ def review_code(request: ReviewRequest):
         warning_count=warning_count,
         total_findings=len(findings),
         findings=findings,
+        ai_enabled=ai_enabled,
+        ai_summary=ai_summary,
+        fixed_code=fixed_code,
+    )
+
+
+@app.post("/api/verify", response_model=VerifyResponse)
+def verify_fix(request: VerifyRequest):
+    original_findings = run_analyzer(request.language, request.original_code)
+    new_findings = run_analyzer(request.language, request.fixed_code)
+
+    orig_errors = sum(1 for f in original_findings if f.severity == "error")
+    new_errors = sum(1 for f in new_findings if f.severity == "error")
+    resolved = max(0, len(original_findings) - len(new_findings))
+    verified = len(new_findings) < len(original_findings) and new_errors <= orig_errors
+
+    if len(new_findings) == 0:
+        summary = f"Verified: all {len(original_findings)} static finding(s) resolved with 0 remaining issues."
+    elif verified:
+        summary = f"Partially verified: {resolved} finding(s) resolved, {len(new_findings)} remaining."
+    else:
+        summary = f"Not resolved: {len(new_findings)} finding(s) still detected after applying the fix."
+
+    return VerifyResponse(
+        language=request.language,
+        original_findings_count=len(original_findings),
+        new_findings_count=len(new_findings),
+        original_error_count=orig_errors,
+        new_error_count=new_errors,
+        resolved_count=resolved,
+        verified=verified,
+        summary=summary,
+        findings=new_findings,
     )

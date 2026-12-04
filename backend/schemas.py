@@ -3,11 +3,14 @@ from pydantic import BaseModel, Field
 
 Language = Literal["python", "javascript", "java", "cpp"]
 Severity = Literal["error", "warning", "info"]
+ExplainMode = Literal["beginner", "developer"]
 
 
 class ReviewRequest(BaseModel):
     language: Language
     code: str = Field(..., min_length=1, max_length=50000)
+    mode: ExplainMode = "beginner"
+    use_ai: bool = True
 
 
 class Finding(BaseModel):
@@ -30,7 +33,28 @@ class ReviewResponse(BaseModel):
     warning_count: int
     total_findings: int
     findings: list[Finding]
+    ai_enabled: bool = False
+    ai_summary: Optional[str] = None
+    fixed_code: Optional[str] = None
     disclaimer: str = (
         "Findings are based on parser, compiler, or static-analysis evidence. "
-        "A clean result does not prove logical correctness."
+        "AI explanations are guidance only and do not prove logical correctness."
     )
+
+
+class VerifyRequest(BaseModel):
+    language: Language
+    original_code: str = Field(..., min_length=1, max_length=50000)
+    fixed_code: str = Field(..., min_length=1, max_length=50000)
+
+
+class VerifyResponse(BaseModel):
+    language: Language
+    original_findings_count: int
+    new_findings_count: int
+    original_error_count: int
+    new_error_count: int
+    resolved_count: int
+    verified: bool
+    summary: str
+    findings: list[Finding]
