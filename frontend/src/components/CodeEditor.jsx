@@ -63,7 +63,6 @@ export default function CodeEditor({
         processFile(file);
     }
 
-    // Draw inline red/amber squiggly underlines inside Monaco
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
         const model = editorRef.current.getModel();
@@ -89,7 +88,6 @@ export default function CodeEditor({
         monaco.editor.setModelMarkers(model, "reviewerx", markers);
     }, [findings, code]);
 
-    // Jump cursor to line when user clicks a finding card
     useEffect(() => {
         if (!jumpTarget?.line || !editorRef.current) return;
         editorRef.current.revealLineInCenter(jumpTarget.line);
@@ -107,7 +105,7 @@ export default function CodeEditor({
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            className={`relative flex flex-col rounded-xl border bg-slate-900/90 overflow-hidden h-[560px] transition ${dragging ? "border-blue-400 ring-2 ring-blue-500/40" : "border-slate-800"
+            className={`relative flex flex-col rounded-xl border bg-slate-900/90 overflow-hidden h-[380px] sm:h-[460px] lg:h-[560px] transition ${dragging ? "border-blue-400 ring-2 ring-blue-500/40" : "border-slate-800"
                 }`}
         >
             {dragging && (
@@ -121,17 +119,17 @@ export default function CodeEditor({
                 </div>
             )}
 
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800 bg-slate-900">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="text-sm font-semibold text-slate-200">Code Editor</span>
                     {fileName && (
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-blue-300 truncate max-w-[160px]">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-blue-300 truncate max-w-[120px] sm:max-w-[160px]">
                             {fileName}
                         </span>
                     )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                     <input
                         ref={fileInputRef}
                         type="file"
@@ -147,13 +145,14 @@ export default function CodeEditor({
                         title="Upload source file"
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
                     >
-                        <Upload className="w-3.5 h-3.5" /> Upload
+                        <Upload className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Upload</span>
                     </button>
 
                     <select
                         value={language}
                         onChange={(e) => onLanguageChange(e.target.value)}
-                        className="bg-slate-800 text-slate-100 text-sm rounded-lg px-3 py-1.5 border border-slate-700 focus:outline-none focus:border-blue-500"
+                        className="bg-slate-800 text-slate-100 text-xs sm:text-sm rounded-lg px-2.5 sm:px-3 py-1.5 border border-slate-700 focus:outline-none focus:border-blue-500"
                     >
                         {LANGUAGES.map((lang) => (
                             <option key={lang.id} value={lang.id}>
@@ -172,7 +171,7 @@ export default function CodeEditor({
                 </div>
             </div>
 
-            <div className="flex-1">
+            <div className="flex-1 min-h-0">
                 <Editor
                     height="100%"
                     language={language}
@@ -182,23 +181,25 @@ export default function CodeEditor({
                     onMount={handleMount}
                     options={{
                         minimap: { enabled: false },
-                        fontSize: 14,
+                        fontSize: 13,
                         lineNumbers: "on",
                         scrollBeyondLastLine: false,
                         automaticLayout: true,
-                        padding: { top: 12 },
+                        wordWrap: "on",
+                        padding: { top: 10 },
                     }}
                 />
             </div>
 
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-800 bg-slate-900">
-                <span className="text-xs text-slate-400">
-                    {lineCount} lines · {language} · Drag &amp; drop files supported
+            <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t border-slate-800 bg-slate-900">
+                <span className="text-xs text-slate-400 truncate">
+                    {lineCount} lines · {language}
+                    <span className="hidden sm:inline"> · Drag &amp; drop files supported</span>
                 </span>
                 <button
                     onClick={onReview}
                     disabled={loading || !code.trim()}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium transition shrink-0 cursor-pointer"
                 >
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
                     {loading ? "Analyzing..." : "Review Code"}

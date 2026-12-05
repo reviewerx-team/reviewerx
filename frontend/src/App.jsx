@@ -10,6 +10,8 @@ import {
   LogIn,
   LogOut,
   User,
+  Menu,
+  X,
 } from "lucide-react";
 import {
   fetchHealth,
@@ -36,6 +38,7 @@ const SAMPLE_SNIPPETS = {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("review");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [health, setHealth] = useState(null);
   const [user, setUser] = useState(null);
   const [showAuth, setShowAuth] = useState(false);
@@ -69,6 +72,12 @@ export default function App() {
 
   async function handleSignOut() {
     if (supabase) await supabase.auth.signOut();
+    setMobileMenuOpen(false);
+  }
+
+  function switchTab(tab) {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
   }
 
   function handleLanguageChange(newLang) {
@@ -147,8 +156,108 @@ export default function App() {
     }
   }
 
+  const sidebarContent = (
+    <>
+      <div>
+        <div className="flex items-center justify-between px-2 mb-8">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-blue-400" />
+            <div>
+              <div className="font-bold text-base tracking-tight">ReviewerX</div>
+              <div className="text-[11px] text-slate-400">Evidence-first code review</div>
+            </div>
+          </div>
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            className="md:hidden p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="space-y-1">
+          <button
+            onClick={() => switchTab("review")}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
+              activeTab === "review"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+            }`}
+          >
+            <Code2 className="w-4 h-4" /> Code Review
+          </button>
+          <button
+            onClick={() => switchTab("quality")}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
+              activeTab === "quality"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" /> Code Quality
+          </button>
+          <button
+            onClick={() => switchTab("history")}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
+              activeTab === "history"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+            }`}
+          >
+            <History className="w-4 h-4" /> History
+          </button>
+        </nav>
+      </div>
+
+      <div className="space-y-2.5">
+        {user ? (
+          <div className="px-2.5 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 space-y-2">
+            <div className="flex items-center gap-2 text-xs text-slate-200 truncate">
+              <User className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <span className="truncate">{user.email}</span>
+            </div>
+            <button
+              onClick={handleSignOut}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setShowAuth(true);
+            }}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition cursor-pointer"
+          >
+            <LogIn className="w-3.5 h-3.5" /> Sign In (Save History)
+          </button>
+        )}
+
+        <div className="px-2 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                health ? "bg-emerald-400" : "bg-red-400"
+              }`}
+            />
+            <span className="text-slate-300">
+              {health ? "Analysis engine ready" : "Backend offline"}
+            </span>
+          </div>
+          {health && (
+            <div className="text-[11px] text-slate-400 mt-1 truncate">
+              DB: {health.database}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+
   return (
-    <div className="min-h-screen flex bg-[#0b1120] text-slate-100">
+    <div className="min-h-screen flex flex-col md:flex-row bg-[#0b1120] text-slate-100">
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
       {showTests && (
         <UnitTestsModal
@@ -159,160 +268,133 @@ export default function App() {
         />
       )}
 
-      {/* Sidebar */}
-      <aside className="w-60 border-r border-slate-800/80 bg-slate-950/70 flex flex-col justify-between p-4">
-        <div>
-          <div className="flex items-center gap-2 px-2 mb-8">
-            <Sparkles className="w-5 h-5 text-blue-400" />
-            <div>
-              <div className="font-bold text-base tracking-tight">ReviewerX</div>
-              <div className="text-[11px] text-slate-400">Evidence-first code review</div>
-            </div>
-          </div>
-
-          <nav className="space-y-1">
-            <button
-              onClick={() => setActiveTab("review")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "review"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-                }`}
-            >
-              <Code2 className="w-4 h-4" /> Code Review
-            </button>
-            <button
-              onClick={() => setActiveTab("quality")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "quality"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-                }`}
-            >
-              <ShieldCheck className="w-4 h-4" /> Code Quality
-            </button>
-            <button
-              onClick={() => setActiveTab("history")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-                }`}
-            >
-              <History className="w-4 h-4" /> History
-            </button>
-          </nav>
+      {/* Mobile Top Navbar */}
+      <div className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur-sm">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation"
+            className="p-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-200 cursor-pointer"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <Sparkles className="w-4 h-4 text-blue-400" />
+          <span className="font-bold text-base tracking-tight">ReviewerX</span>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            className={`w-2 h-2 rounded-full ${health ? "bg-emerald-400" : "bg-red-400"}`}
+            title={health ? "Analysis engine ready" : "Backend offline"}
+          />
           {user ? (
-            <div className="px-2.5 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 space-y-2">
-              <div className="flex items-center gap-2 text-xs text-slate-200 truncate">
-                <User className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span className="truncate">{user.email}</span>
-              </div>
-              <button
-                onClick={handleSignOut}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" /> Sign Out
-              </button>
-            </div>
+            <button
+              onClick={handleSignOut}
+              className="px-2.5 py-1 rounded-md bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
+            >
+              Sign Out
+            </button>
           ) : (
             <button
               onClick={() => setShowAuth(true)}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-blue-600 text-white text-xs font-medium cursor-pointer"
             >
-              <LogIn className="w-3.5 h-3.5" /> Sign In (Save History)
+              Sign In
             </button>
           )}
-
-          <div className="px-2 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
-            <div className="flex items-center gap-2">
-              <span
-                className={`w-2 h-2 rounded-full ${health ? "bg-emerald-400" : "bg-red-400"
-                  }`}
-              />
-              <span className="text-slate-300">
-                {health ? "Analysis engine ready" : "Backend offline"}
-              </span>
-            </div>
-            {health && (
-              <div className="text-[11px] text-slate-400 mt-1 truncate">
-                DB: {health.database}
-              </div>
-            )}
-          </div>
         </div>
+      </div>
+
+      {/* Mobile Slide-Out Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-40 flex">
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-black/70"
+          />
+          <aside className="relative z-50 w-64 max-w-[80vw] h-full border-r border-slate-800 bg-slate-950 flex flex-col justify-between p-4">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden md:flex w-60 shrink-0 border-r border-slate-800/80 bg-slate-950/70 flex-col justify-between p-4">
+        {sidebarContent}
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-6 overflow-y-auto">
-        <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 overflow-y-auto">
+        <header className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
               {activeTab === "review"
                 ? "Code Review Studio"
                 : activeTab === "quality"
-                  ? "Code Quality & Security"
-                  : "Review History"}
+                ? "Code Quality & Security"
+                : "Review History"}
             </h1>
-            <p className="text-sm text-slate-400 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
               Detect → Explain → Fix → Verify with evidence-backed diagnostics.
             </p>
           </div>
 
           {activeTab === "review" && (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
                 <button
                   onClick={() => setMode("beginner")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "beginner"
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-400 hover:text-slate-200"
-                    }`}
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                    mode === "beginner"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
                 >
                   Beginner
                 </button>
                 <button
                   onClick={() => setMode("developer")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "developer"
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-400 hover:text-slate-200"
-                    }`}
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                    mode === "developer"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
                 >
                   Developer
                 </button>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg cursor-pointer">
                 <input
                   type="checkbox"
                   checked={useAi}
                   onChange={(e) => setUseAi(e.target.checked)}
                   className="accent-blue-500"
                 />
-                <span>AI Explanations</span>
+                <span>AI</span>
               </label>
 
               <button
                 onClick={handleGenerateTests}
                 disabled={!code.trim()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-emerald-200 text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-emerald-200 text-xs font-medium transition cursor-pointer"
               >
-                <FlaskConical className="w-3.5 h-3.5" /> Generate Tests
+                <FlaskConical className="w-3.5 h-3.5" /> Tests
               </button>
 
               {result && (
                 <>
                   <button
                     onClick={() => downloadMarkdownReport(result, code)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" /> .MD
                   </button>
                   <button
                     onClick={() => exportPdfReport(result, code)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 text-blue-200 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 text-blue-200 text-xs font-medium transition cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5" /> Export PDF
+                    <FileText className="w-3.5 h-3.5" /> PDF
                   </button>
                 </>
               )}
@@ -322,7 +404,7 @@ export default function App() {
 
         {activeTab === "review" && (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
               <CodeEditor
                 language={language}
                 onLanguageChange={handleLanguageChange}
