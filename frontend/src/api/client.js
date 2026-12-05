@@ -68,3 +68,14 @@ export async function fetchHistory() {
     if (!res.ok) throw new Error(`Failed to load history (${res.status})`);
     return res.json();
 }
+
+export async function generateUnitTests(language, code) {
+    const res = await fetch(`${API_BASE}/api/generate-tests`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ language, code }),
+    });
+
+    if (!res.ok) throw new Error(`Test generation failed (${res.status})`);
+    return res.json();
+}

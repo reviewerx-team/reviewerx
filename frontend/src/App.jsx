@@ -6,11 +6,17 @@ import {
   Sparkles,
   Download,
   FileText,
+  FlaskConical,
   LogIn,
   LogOut,
   User,
 } from "lucide-react";
-import { fetchHealth, submitCodeReview, verifyCodeFix } from "./api/client";
+import {
+  fetchHealth,
+  submitCodeReview,
+  verifyCodeFix,
+  generateUnitTests,
+} from "./api/client";
 import { supabase } from "./api/supabase";
 import { downloadMarkdownReport, exportPdfReport } from "./utils/exportReport";
 import CodeEditor from "./components/CodeEditor";
@@ -18,6 +24,7 @@ import ResultsPanel from "./components/ResultsPanel";
 import QualityView from "./components/QualityView";
 import HistoryView from "./components/HistoryView";
 import AuthModal from "./components/AuthModal";
+import UnitTestsModal from "./components/UnitTestsModal";
 
 const SAMPLE_SNIPPETS = {
   python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
@@ -42,6 +49,11 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [jumpTarget, setJumpTarget] = useState(null);
+
+  const [showTests, setShowTests] = useState(false);
+  const [testData, setTestData] = useState(null);
+  const [testLoading, setTestLoading] = useState(false);
+  const [testError, setTestError] = useState("");
 
   useEffect(() => {
     fetchHealth().then(setHealth).catch(() => setHealth(null));
@@ -118,9 +130,33 @@ export default function App() {
     }
   }
 
+  async function handleGenerateTests() {
+    setShowTests(true);
+    setTestLoading(true);
+    setTestError("");
+    setTestData(null);
+    try {
+      const res = await generateUnitTests(language, code);
+      if (!res.success) throw new Error(res.error || "Could not generate tests.");
+      setTestData(res);
+    } catch (err) {
+      setTestError(err.message);
+    } finally {
+      setTestLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex bg-[#0b1120] text-slate-100">
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+      {showTests && (
+        <UnitTestsModal
+          data={testData}
+          loading={testLoading}
+          error={testError}
+          onClose={() => setShowTests(false)}
+        />
+      )}
 
       {/* Sidebar */}
       <aside className="w-60 border-r border-slate-800/80 bg-slate-950/70 flex flex-col justify-between p-4">
@@ -254,6 +290,14 @@ export default function App() {
                 />
                 <span>AI Explanations</span>
               </label>
+
+              <button
+                onClick={handleGenerateTests}
+                disabled={!code.trim()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-emerald-200 text-xs font-medium transition cursor-pointer"
+              >
+                <FlaskConical className="w-3.5 h-3.5" /> Generate Tests
+              </button>
 
               {result && (
                 <>

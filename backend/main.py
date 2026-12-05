@@ -11,6 +11,7 @@ from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
 from services.auth import get_optional_user_id
 from services.quality_analyzer import analyze_quality
+from services.test_generator import generate_unit_tests
 
 load_dotenv()
 
@@ -136,3 +137,6 @@ def list_history(
     user_id: Optional[str] = Depends(get_optional_user_id),
 ):
     return get_review_history(user_id=user_id, limit=limit)
+@app.post("/api/generate-tests")
+def create_unit_tests(request: ReviewRequest):
+    return generate_unit_tests(request.language, request.code)    
