@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
-import { Play, Loader2, Trash2 } from "lucide-react";
+import { Play, Loader2, Trash2, Upload } from "lucide-react";
 
 const LANGUAGES = [
     { id: "python", label: "Python" },
@@ -9,11 +9,26 @@ const LANGUAGES = [
     { id: "cpp", label: "C++" },
 ];
 
+const EXT_TO_LANG = {
+    py: "python",
+    js: "javascript",
+    mjs: "javascript",
+    jsx: "javascript",
+    java: "java",
+    cpp: "cpp",
+    cc: "cpp",
+    cxx: "cpp",
+    h: "cpp",
+    hpp: "cpp",
+};
+
 export default function CodeEditor({
     language,
     onLanguageChange,
     code,
     onCodeChange,
+    onFileUpload,
+    fileName,
     findings,
     jumpTarget,
     loading,
@@ -21,10 +36,31 @@ export default function CodeEditor({
 }) {
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
+    const fileInputRef = useRef(null);
+    const [dragging, setDragging] = useState(false);
 
     function handleMount(editor, monaco) {
         editorRef.current = editor;
         monacoRef.current = monaco;
+    }
+
+    function processFile(file) {
+        if (!file) return;
+        const ext = file.name.split(".").pop()?.toLowerCase() || "";
+        const detectedLang = EXT_TO_LANG[ext] || language;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const content = String(e.target?.result ?? "");
+            onFileUpload(detectedLang, content, file.name);
+        };
+        reader.readAsText(file);
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        setDragging(false);
+        const file = e.dataTransfer?.files?.[0];
+        processFile(file);
     }
 
     // Draw inline red/amber squiggly underlines inside Monaco
@@ -64,10 +100,56 @@ export default function CodeEditor({
     const lineCount = code ? code.split("\n").length : 0;
 
     return (
-        <div className="flex flex-col rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden h-[560px]">
+        <div
+            onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            className={`relative flex flex-col rounded-xl border bg-slate-900/90 overflow-hidden h-[560px] transition ${dragging ? "border-blue-400 ring-2 ring-blue-500/40" : "border-slate-800"
+                }`}
+        >
+            {dragging && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/85 backdrop-blur-xs pointer-events-none">
+                    <div className="text-center space-y-1">
+                        <Upload className="w-8 h-8 text-blue-400 mx-auto" />
+                        <p className="text-sm font-semibold text-blue-200">
+                            Drop .py, .js, .java, or .cpp file to review
+                        </p>
+                    </div>
+                </div>
+            )}
+
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
-                <span className="text-sm font-semibold text-slate-200">Code Editor</span>
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-semibold text-slate-200">Code Editor</span>
+                    {fileName && (
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-blue-300 truncate max-w-[160px]">
+                            {fileName}
+                        </span>
+                    )}
+                </div>
+
                 <div className="flex items-center gap-2">
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".py,.js,.mjs,.jsx,.java,.cpp,.cc,.cxx,.h,.hpp"
+                        onChange={(e) => {
+                            processFile(e.target.files?.[0]);
+                            e.target.value = "";
+                        }}
+                        className="hidden"
+                    />
+                    <button
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Upload source file"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                    >
+                        <Upload className="w-3.5 h-3.5" /> Upload
+                    </button>
+
                     <select
                         value={language}
                         onChange={(e) => onLanguageChange(e.target.value)}
@@ -79,10 +161,11 @@ export default function CodeEditor({
                             </option>
                         ))}
                     </select>
+
                     <button
                         onClick={() => onCodeChange("")}
                         title="Clear editor"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
                     >
                         <Trash2 className="w-4 h-4" />
                     </button>
@@ -110,7 +193,7 @@ export default function CodeEditor({
 
             <div className="flex items-center justify-between px-4 py-3 border-t border-slate-800 bg-slate-900">
                 <span className="text-xs text-slate-400">
-                    {lineCount} lines · {language}
+                    {lineCount} lines · {language} · Drag &amp; drop files supported
                 </span>
                 <button
                     onClick={onReview}

@@ -1,7 +1,18 @@
 import { useEffect, useState } from "react";
-import { Code2, ShieldCheck, History, Sparkles, Download, LogIn, LogOut, User } from "lucide-react";
+import {
+  Code2,
+  ShieldCheck,
+  History,
+  Sparkles,
+  Download,
+  FileText,
+  LogIn,
+  LogOut,
+  User,
+} from "lucide-react";
 import { fetchHealth, submitCodeReview, verifyCodeFix } from "./api/client";
 import { supabase } from "./api/supabase";
+import { downloadMarkdownReport, exportPdfReport } from "./utils/exportReport";
 import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
 import QualityView from "./components/QualityView";
@@ -22,6 +33,7 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [language, setLanguage] = useState("python");
   const [code, setCode] = useState(SAMPLE_SNIPPETS.python);
+  const [fileName, setFileName] = useState("");
   const [mode, setMode] = useState("beginner");
   const [useAi, setUseAi] = useState(true);
   const [result, setResult] = useState(null);
@@ -49,6 +61,16 @@ export default function App() {
   function handleLanguageChange(newLang) {
     setLanguage(newLang);
     setCode(SAMPLE_SNIPPETS[newLang]);
+    setFileName("");
+    setResult(null);
+    setVerifyResult(null);
+    setError("");
+  }
+
+  function handleFileUpload(detectedLang, fileContent, uploadedName) {
+    setLanguage(detectedLang);
+    setCode(fileContent);
+    setFileName(uploadedName);
     setResult(null);
     setVerifyResult(null);
     setError("");
@@ -94,39 +116,6 @@ export default function App() {
     } finally {
       setVerifying(false);
     }
-  }
-
-  function handleExportReport() {
-    if (!result) return;
-    const lines = [
-      `# ReviewerX Code Review Report`,
-      `- **Language:** ${result.language.toUpperCase()}`,
-      `- **Generated:** ${new Date().toLocaleString()}`,
-      `- **Summary:** ${result.error_count} error(s), ${result.warning_count} warning(s), ${result.total_findings} total finding(s)`,
-      result.ai_summary ? `- **AI Overview:** ${result.ai_summary}` : "",
-      "",
-      "## Findings",
-      ...result.findings.map(
-        (f, i) =>
-          `${i + 1}. **[${f.severity.toUpperCase()}] Line ${f.line ?? "—"} (${f.tool}${f.code ? " " + f.code : ""
-          })**: ${f.message}\n` +
-          (f.explanation ? `   - *AI Explanation:* ${f.explanation}\n` : "") +
-          (f.suggestion ? `   - *Suggested Fix:* ${f.suggestion}\n` : "")
-      ),
-      "",
-      "## Submitted Code",
-      "~~~" + result.language,
-      code,
-      "~~~",
-    ].filter(Boolean);
-
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `reviewerx-report-${result.language}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   return (
@@ -234,7 +223,7 @@ export default function App() {
           </div>
 
           {activeTab === "review" && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
                 <button
                   onClick={() => setMode("beginner")}
@@ -267,12 +256,20 @@ export default function App() {
               </label>
 
               {result && (
-                <button
-                  onClick={handleExportReport}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export Report
-                </button>
+                <>
+                  <button
+                    onClick={() => downloadMarkdownReport(result, code)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> .MD
+                  </button>
+                  <button
+                    onClick={() => exportPdfReport(result, code)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 text-blue-200 text-xs font-medium transition cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Export PDF
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -285,6 +282,8 @@ export default function App() {
               onLanguageChange={handleLanguageChange}
               code={code}
               onCodeChange={setCode}
+              onFileUpload={handleFileUpload}
+              fileName={fileName}
               findings={result?.findings}
               jumpTarget={jumpTarget}
               loading={loading}
@@ -310,6 +309,7 @@ export default function App() {
             onLoadSecurityDemo={(demoCode) => {
               setLanguage("python");
               setCode(demoCode);
+              setFileName("security_demo.py");
             }}
           />
         )}
@@ -321,6 +321,7 @@ export default function App() {
             onLoadReview={(savedLang, savedCode) => {
               setLanguage(savedLang);
               setCode(savedCode);
+              setFileName("");
               setResult(null);
               setVerifyResult(null);
               setActiveTab("review");
