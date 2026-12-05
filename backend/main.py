@@ -12,6 +12,9 @@ from services.ai_explainer import enrich_with_ai
 from services.auth import get_optional_user_id
 from services.quality_analyzer import analyze_quality
 from services.test_generator import generate_unit_tests
+from typing import Any
+from pydantic import BaseModel, Field
+from services.bug_chat import answer_bug_question
 
 load_dotenv()
 
@@ -139,4 +142,23 @@ def list_history(
     return get_review_history(user_id=user_id, limit=limit)
 @app.post("/api/generate-tests")
 def create_unit_tests(request: ReviewRequest):
-    return generate_unit_tests(request.language, request.code)    
+    return generate_unit_tests(request.language, request.code)  
+class AskRequest(BaseModel):
+    language: str
+    code: str = Field(..., min_length=1, max_length=50000)
+    findings: list[dict[str, Any]] = []
+    question: str = Field(..., min_length=1, max_length=1000)
+    mode: str = "beginner"
+    history: list[dict[str, str]] = []
+
+
+@app.post("/api/ask")
+def ask_bug_mentor(request: AskRequest):
+    return answer_bug_question(
+        language=request.language,
+        code=request.code,
+        findings=request.findings,
+        question=request.question,
+        mode=request.mode,
+        history=request.history,
+    )  

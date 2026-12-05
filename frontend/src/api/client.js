@@ -79,3 +79,20 @@ export async function generateUnitTests(language, code) {
     if (!res.ok) throw new Error(`Test generation failed (${res.status})`);
     return res.json();
 }
+export async function askReviewerX(language, code, findings, question, mode, history) {
+    const res = await fetch(`${API_BASE}/api/ask`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({
+            language,
+            code,
+            findings: findings || [],
+            question,
+            mode,
+            history,
+        }),
+    });
+
+    if (!res.ok) throw new Error(`Chat request failed (${res.status})`);
+    return res.json();
+}

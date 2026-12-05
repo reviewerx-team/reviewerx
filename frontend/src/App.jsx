@@ -25,6 +25,7 @@ import QualityView from "./components/QualityView";
 import HistoryView from "./components/HistoryView";
 import AuthModal from "./components/AuthModal";
 import UnitTestsModal from "./components/UnitTestsModal";
+import BugChat from "./components/BugChat";
 
 const SAMPLE_SNIPPETS = {
   python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
@@ -173,8 +174,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("review")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "review"
-                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <Code2 className="w-4 h-4" /> Code Review
@@ -182,8 +183,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("quality")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "quality"
-                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <ShieldCheck className="w-4 h-4" /> Code Quality
@@ -191,8 +192,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab("history")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
-                  ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
             >
               <History className="w-4 h-4" /> History
@@ -264,8 +265,8 @@ export default function App() {
                 <button
                   onClick={() => setMode("beginner")}
                   className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "beginner"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-400 hover:text-slate-200"
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-400 hover:text-slate-200"
                     }`}
                 >
                   Beginner
@@ -273,8 +274,8 @@ export default function App() {
                 <button
                   onClick={() => setMode("developer")}
                   className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "developer"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-400 hover:text-slate-200"
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-400 hover:text-slate-200"
                     }`}
                 >
                   Developer
@@ -320,30 +321,38 @@ export default function App() {
         </header>
 
         {activeTab === "review" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <CodeEditor
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <CodeEditor
+                language={language}
+                onLanguageChange={handleLanguageChange}
+                code={code}
+                onCodeChange={setCode}
+                onFileUpload={handleFileUpload}
+                fileName={fileName}
+                findings={result?.findings}
+                jumpTarget={jumpTarget}
+                loading={loading}
+                onReview={handleReview}
+              />
+              <ResultsPanel
+                result={result}
+                verifyResult={verifyResult}
+                originalCode={code}
+                error={error}
+                loading={loading}
+                verifying={verifying}
+                onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
+                onApplyAndVerify={handleApplyAndVerify}
+              />
+            </div>
+            <BugChat
               language={language}
-              onLanguageChange={handleLanguageChange}
               code={code}
-              onCodeChange={setCode}
-              onFileUpload={handleFileUpload}
-              fileName={fileName}
               findings={result?.findings}
-              jumpTarget={jumpTarget}
-              loading={loading}
-              onReview={handleReview}
+              mode={mode}
             />
-            <ResultsPanel
-              result={result}
-              verifyResult={verifyResult}
-              originalCode={code}
-              error={error}
-              loading={loading}
-              verifying={verifying}
-              onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
-              onApplyAndVerify={handleApplyAndVerify}
-            />
-          </div>
+          </>
         )}
 
         {activeTab === "quality" && (
