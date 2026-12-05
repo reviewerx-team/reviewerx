@@ -32,7 +32,7 @@ def save_review_to_db(
 ) -> Optional[str]:
     """Insert a review + its findings for the signed-in user."""
     if not user_id:
-        return None  # Guests can review freely without mixing into anyone's private history
+        return None
 
     try:
         with engine.begin() as conn:
@@ -84,9 +84,11 @@ def save_review_to_db(
 
 
 def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any]:
-    """Fetch recent reviews and aggregate stats for a specific signed-in user."""
+    """Fetch recent reviews, aggregate stats, top mistakes, and quality trend for a signed-in user."""
     empty = {
         "stats": {"total_reviews": 0, "total_errors": 0, "total_warnings": 0, "by_language": {}},
+        "top_mistakes": [],
+        "quality_trend": [],
         "reviews": [],
     }
     if not user_id:
@@ -134,6 +136,45 @@ def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any
                 {"user_id": user_id},
             ).fetchall()
 
+            mistake_rows = conn.execute(
+                text(
+                    """
+                    SELECT f.tool, f.severity, f.message, COUNT(*) AS count
+                    FROM findings f
+                    JOIN reviews r ON f.review_id = r.id
+                    WHERE r.user_id = :user_id
+                    GROUP BY f.tool, f.severity, f.message
+                    ORDER BY count DESC
+                    LIMIT 5
+                    """
+                ),
+                {"user_id": user_id},
+            ).fetchall()
+
+            reviews_list = [
+                {
+                    "id": str(r[0]),
+                    "language": r[1],
+                    "source_code": r[2],
+                    "error_count": r[3],
+                    "warn_count": r[4],
+                    "quality_score": r[5],
+                    "created_at": r[6].isoformat() if r[6] else None,
+                }
+                for r in rows
+            ]
+
+            # Oldest -> newest for the last 10 reviews
+            trend = [
+                {
+                    "label": f"#{idx + 1}",
+                    "language": rev["language"],
+                    "score": float(rev["quality_score"]) if rev["quality_score"] is not None else 0.0,
+                    "errors": rev["error_count"],
+                }
+                for idx, rev in enumerate(reversed(reviews_list[:10]))
+            ]
+
             return {
                 "stats": {
                     "total_reviews": int(stats[0]) if stats else 0,
@@ -141,18 +182,17 @@ def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any
                     "total_warnings": int(stats[2]) if stats else 0,
                     "by_language": {r[0]: int(r[1]) for r in lang_rows},
                 },
-                "reviews": [
+                "top_mistakes": [
                     {
-                        "id": str(r[0]),
-                        "language": r[1],
-                        "source_code": r[2],
-                        "error_count": r[3],
-                        "warn_count": r[4],
-                        "quality_score": r[5],
-                        "created_at": r[6].isoformat() if r[6] else None,
+                        "tool": m[0],
+                        "severity": m[1],
+                        "message": m[2],
+                        "count": int(m[3]),
                     }
-                    for r in rows
+                    for m in mistake_rows
                 ],
+                "quality_trend": trend,
+                "reviews": reviews_list,
             }
     except Exception as exc:
         print(f"[DB History Warning] {exc}")

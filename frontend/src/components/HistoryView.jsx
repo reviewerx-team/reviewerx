@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, ArrowUpRight, Loader2, Database, Lock } from "lucide-react";
+import {
+    RefreshCw,
+    ArrowUpRight,
+    Loader2,
+    Database,
+    Lock,
+    BarChart3,
+    TrendingUp,
+} from "lucide-react";
 import { fetchHistory } from "../api/client";
 
 export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
@@ -47,19 +55,30 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
         ? Object.keys(history.stats.by_language)[0] || "—"
         : "—";
 
+    const maxMistakeCount = Math.max(
+        1,
+        ...(history?.top_mistakes?.map((m) => m.count) || [1])
+    );
+
     return (
         <div className="space-y-5">
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                     <Database className="w-4 h-4 text-emerald-400" />
-                    <span>Private history for <strong className="text-slate-200">{user.email}</strong></span>
+                    <span>
+                        Private history for <strong className="text-slate-200">{user.email}</strong>
+                    </span>
                 </div>
                 <button
                     onClick={load}
                     disabled={loading}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
                 >
-                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                    {loading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                    )}
                     Refresh
                 </button>
             </div>
@@ -72,6 +91,7 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
 
             {history && (
                 <>
+                    {/* Summary KPI Row */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
                             <div className="text-xs text-slate-400">Your Reviews</div>
@@ -97,6 +117,95 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                         </div>
                     </div>
 
+                    {/* Mistake Analytics Charts */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {/* Top Recurring Mistakes */}
+                        <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-3">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                                <BarChart3 className="w-4 h-4 text-amber-400" />
+                                <span>Top Recurring Mistakes</span>
+                            </div>
+
+                            {!history.top_mistakes || history.top_mistakes.length === 0 ? (
+                                <p className="text-xs text-slate-400 py-6">
+                                    Run a few reviews while signed in to see your recurring bug patterns here.
+                                </p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {history.top_mistakes.map((m, idx) => {
+                                        const pct = Math.round((m.count / maxMistakeCount) * 100);
+                                        return (
+                                            <div key={idx} className="space-y-1">
+                                                <div className="flex items-center justify-between gap-2 text-xs">
+                                                    <span className="text-slate-200 truncate" title={m.message}>
+                                                        <span className="font-mono text-slate-400 mr-1.5">[{m.tool}]</span>
+                                                        {m.message}
+                                                    </span>
+                                                    <span className="font-mono font-semibold text-slate-300 shrink-0">
+                                                        {m.count}×
+                                                    </span>
+                                                </div>
+                                                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                                                    <div
+                                                        className={`h-full rounded-full ${m.severity === "error" ? "bg-red-500" : "bg-amber-400"
+                                                            }`}
+                                                        style={{ width: `${pct}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Quality Score Trend */}
+                        <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-3">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                                <TrendingUp className="w-4 h-4 text-emerald-400" />
+                                <span>Quality Score Trend (Recent Reviews)</span>
+                            </div>
+
+                            {!history.quality_trend || history.quality_trend.length === 0 ? (
+                                <p className="text-xs text-slate-400 py-6">
+                                    Your maintainability scores across recent reviews will plot here automatically.
+                                </p>
+                            ) : (
+                                <div className="flex items-end gap-2.5 h-36 pt-4">
+                                    {history.quality_trend.map((pt, idx) => {
+                                        const barHeight = Math.max(12, Math.min(100, pt.score));
+                                        return (
+                                            <div
+                                                key={idx}
+                                                className="flex-1 flex flex-col items-center justify-end h-full gap-1"
+                                                title={`${pt.language.toUpperCase()} · Quality ${pt.score} · ${pt.errors} error(s)`}
+                                            >
+                                                <span className="text-[10px] font-mono text-slate-300">
+                                                    {Math.round(pt.score)}
+                                                </span>
+                                                <div className="w-full max-w-[36px] bg-slate-800 rounded-t-md h-24 flex items-end overflow-hidden">
+                                                    <div
+                                                        className={`w-full rounded-t-md transition-all ${pt.score >= 75
+                                                                ? "bg-emerald-500"
+                                                                : pt.score >= 50
+                                                                    ? "bg-amber-400"
+                                                                    : "bg-red-500"
+                                                            }`}
+                                                        style={{ height: `${barHeight}%` }}
+                                                    />
+                                                </div>
+                                                <span className="text-[10px] uppercase font-mono text-slate-400">
+                                                    {pt.language.slice(0, 2)}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Recent Reviews List */}
                     <div className="space-y-3">
                         {history.reviews.length === 0 ? (
                             <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/60 text-sm text-slate-400">
