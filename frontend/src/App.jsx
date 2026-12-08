@@ -42,6 +42,7 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [user, setUser] = useState(null);
   const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState("signin");
   const [language, setLanguage] = useState("python");
   const [code, setCode] = useState(SAMPLE_SNIPPETS.python);
   const [fileName, setFileName] = useState("");
@@ -64,8 +65,12 @@ export default function App() {
 
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setUser(data?.session?.user ?? null));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      if (event === "PASSWORD_RECOVERY") {
+        setAuthMode("reset");
+        setShowAuth(true);
+      }
     });
     return () => listener?.subscription?.unsubscribe();
   }, []);
@@ -178,31 +183,28 @@ export default function App() {
         <nav className="space-y-1">
           <button
             onClick={() => switchTab("review")}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
-              activeTab === "review"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "review"
                 ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
                 : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-            }`}
+              }`}
           >
             <Code2 className="w-4 h-4" /> Code Review
           </button>
           <button
             onClick={() => switchTab("quality")}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
-              activeTab === "quality"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "quality"
                 ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
                 : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-            }`}
+              }`}
           >
             <ShieldCheck className="w-4 h-4" /> Code Quality
           </button>
           <button
             onClick={() => switchTab("history")}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
-              activeTab === "history"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
                 ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
                 : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-            }`}
+              }`}
           >
             <History className="w-4 h-4" /> History
           </button>
@@ -227,6 +229,7 @@ export default function App() {
           <button
             onClick={() => {
               setMobileMenuOpen(false);
+              setAuthMode("signin");
               setShowAuth(true);
             }}
             className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition cursor-pointer"
@@ -238,9 +241,8 @@ export default function App() {
         <div className="px-2 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
           <div className="flex items-center gap-2">
             <span
-              className={`w-2 h-2 rounded-full ${
-                health ? "bg-emerald-400" : "bg-red-400"
-              }`}
+              className={`w-2 h-2 rounded-full ${health ? "bg-emerald-400" : "bg-red-400"
+                }`}
             />
             <span className="text-slate-300">
               {health ? "Analysis engine ready" : "Backend offline"}
@@ -258,7 +260,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#0b1120] text-slate-100">
-      {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+      {showAuth && (
+        <AuthModal
+          initialMode={authMode}
+          onClose={() => {
+            setShowAuth(false);
+            setAuthMode("signin");
+          }}
+        />
+      )}
       {showTests && (
         <UnitTestsModal
           data={testData}
@@ -296,7 +306,10 @@ export default function App() {
             </button>
           ) : (
             <button
-              onClick={() => setShowAuth(true)}
+              onClick={() => {
+                setAuthMode("signin");
+                setShowAuth(true);
+              }}
               className="px-2.5 py-1 rounded-md bg-blue-600 text-white text-xs font-medium cursor-pointer"
             >
               Sign In
@@ -331,8 +344,8 @@ export default function App() {
               {activeTab === "review"
                 ? "Code Review Studio"
                 : activeTab === "quality"
-                ? "Code Quality & Security"
-                : "Review History"}
+                  ? "Code Quality & Security"
+                  : "Review History"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
               Detect → Explain → Fix → Verify with evidence-backed diagnostics.
@@ -344,21 +357,19 @@ export default function App() {
               <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
                 <button
                   onClick={() => setMode("beginner")}
-                  className={`px-2.5 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                    mode === "beginner"
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "beginner"
                       ? "bg-blue-600 text-white"
                       : "text-slate-400 hover:text-slate-200"
-                  }`}
+                    }`}
                 >
                   Beginner
                 </button>
                 <button
                   onClick={() => setMode("developer")}
-                  className={`px-2.5 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                    mode === "developer"
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition cursor-pointer ${mode === "developer"
                       ? "bg-blue-600 text-white"
                       : "text-slate-400 hover:text-slate-200"
-                  }`}
+                    }`}
                 >
                   Developer
                 </button>
@@ -452,7 +463,10 @@ export default function App() {
         {activeTab === "history" && (
           <HistoryView
             user={user}
-            onOpenAuth={() => setShowAuth(true)}
+            onOpenAuth={() => {
+              setAuthMode("signin");
+              setShowAuth(true);
+            }}
             onLoadReview={(savedLang, savedCode) => {
               setLanguage(savedLang);
               setCode(savedCode);
