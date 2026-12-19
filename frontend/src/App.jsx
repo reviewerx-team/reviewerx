@@ -50,6 +50,7 @@ export default function App() {
   const [useAi, setUseAi] = useState(true);
   const [result, setResult] = useState(null);
   const [verifyResult, setVerifyResult] = useState(null);
+  const [undoSnapshot, setUndoSnapshot] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -92,6 +93,7 @@ export default function App() {
     setFileName("");
     setResult(null);
     setVerifyResult(null);
+    setUndoSnapshot(null);
     setError("");
     setChatResetKey((k) => k + 1);
   }
@@ -102,6 +104,7 @@ export default function App() {
     setFileName(uploadedName);
     setResult(null);
     setVerifyResult(null);
+    setUndoSnapshot(null);
     setError("");
     setChatResetKey((k) => k + 1);
   }
@@ -110,6 +113,7 @@ export default function App() {
     setLoading(true);
     setError("");
     setVerifyResult(null);
+    setUndoSnapshot(null);
     try {
       const data = await submitCodeReview(language, code, mode, useAi);
       setResult(data);
@@ -123,10 +127,12 @@ export default function App() {
 
   async function handleApplyAndVerify(fixedCode) {
     const previousCode = code;
+    const previousResult = result;
     setVerifying(true);
     setError("");
     try {
       const verification = await verifyCodeFix(language, previousCode, fixedCode);
+      setUndoSnapshot({ code: previousCode, result: previousResult });
       setCode(fixedCode);
       setVerifyResult(verification);
       setResult({
@@ -146,6 +152,14 @@ export default function App() {
     } finally {
       setVerifying(false);
     }
+  }
+
+  function handleRestoreOriginal() {
+    if (!undoSnapshot) return;
+    setCode(undoSnapshot.code);
+    setResult(undoSnapshot.result);
+    setVerifyResult(null);
+    setUndoSnapshot(null);
   }
 
   async function handleGenerateTests() {
@@ -438,6 +452,8 @@ export default function App() {
                 error={error}
                 loading={loading}
                 verifying={verifying}
+                canUndo={Boolean(undoSnapshot)}
+                onRestoreOriginal={handleRestoreOriginal}
                 onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
                 onApplyAndVerify={handleApplyAndVerify}
               />
@@ -477,6 +493,7 @@ export default function App() {
               setFileName("");
               setResult(null);
               setVerifyResult(null);
+              setUndoSnapshot(null);
               setChatResetKey((k) => k + 1);
               setActiveTab("review");
             }}

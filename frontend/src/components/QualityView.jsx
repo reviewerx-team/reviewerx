@@ -161,7 +161,9 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
                     {/* Security Alerts */}
                     <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-5">
                         <div className="flex items-center gap-2 text-sm font-semibold text-slate-200 mb-3">
-                            {data.security_issues.length > 0 ? (
+                            {!isPython ? (
+                                <ShieldCheck className="w-4 h-4 text-slate-400" />
+                            ) : data.security_issues.length > 0 ? (
                                 <ShieldAlert className="w-4 h-4 text-red-400" />
                             ) : (
                                 <ShieldCheck className="w-4 h-4 text-emerald-400" />

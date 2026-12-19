@@ -3,11 +3,19 @@ function escapeHtml(str) {
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+}
+
+function getMarkdownFence(code) {
+    const matches = String(code ?? "").match(/~+/g) || [];
+    const maxLen = matches.reduce((max, run) => Math.max(max, run.length), 0);
+    return "~".repeat(Math.max(3, maxLen + 1));
 }
 
 export function downloadMarkdownReport(result, code) {
     if (!result) return;
+    const fence = getMarkdownFence(code);
     const lines = [
         `# ReviewerX Code Review Report`,
         `- **Language:** ${result.language.toUpperCase()}`,
@@ -25,9 +33,9 @@ export function downloadMarkdownReport(result, code) {
         ),
         "",
         "## Submitted Code",
-        "~~~" + result.language,
+        fence + result.language,
         code,
-        "~~~",
+        fence,
     ].filter((line) => line !== null);
 
     const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });

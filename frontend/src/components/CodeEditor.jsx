@@ -90,8 +90,11 @@ export default function CodeEditor({
 
     useEffect(() => {
         if (!jumpTarget?.line || !editorRef.current) return;
-        editorRef.current.revealLineInCenter(jumpTarget.line);
-        editorRef.current.setPosition({ lineNumber: jumpTarget.line, column: 1 });
+        const model = editorRef.current.getModel();
+        const maxLine = model ? model.getLineCount() : jumpTarget.line;
+        const targetLine = Math.max(1, Math.min(jumpTarget.line, maxLine));
+        editorRef.current.revealLineInCenter(targetLine);
+        editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
         editorRef.current.focus();
     }, [jumpTarget]);
 

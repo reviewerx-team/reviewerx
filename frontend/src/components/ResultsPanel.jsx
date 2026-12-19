@@ -6,6 +6,7 @@ import {
   Wrench,
   Loader2,
   ShieldCheck,
+  RotateCcw,
 } from "lucide-react";
 
 export default function ResultsPanel({
@@ -15,6 +16,8 @@ export default function ResultsPanel({
   error,
   loading,
   verifying,
+  canUndo,
+  onRestoreOriginal,
   onSelectLine,
   onApplyAndVerify,
 }) {
@@ -52,13 +55,23 @@ export default function ResultsPanel({
                 : "border-amber-500/50 bg-amber-950/40 text-amber-100"
               }`}
           >
-            <div className="flex items-center gap-2 font-semibold">
-              {verifyResult.verified ? (
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 text-amber-400" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold">
+                {verifyResult.verified ? (
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-400" />
+                )}
+                <span>Fix Verification</span>
+              </div>
+              {canUndo && onRestoreOriginal && (
+                <button
+                  onClick={onRestoreOriginal}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-600 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-[11px] font-medium transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" /> Restore Original
+                </button>
               )}
-              <span>Fix Verification</span>
             </div>
             <p className="text-xs mt-1 text-slate-200">{verifyResult.summary}</p>
           </div>
