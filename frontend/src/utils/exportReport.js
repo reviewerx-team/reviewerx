@@ -13,7 +13,7 @@ export function downloadMarkdownReport(result, code) {
         `- **Language:** ${result.language.toUpperCase()}`,
         `- **Generated:** ${new Date().toLocaleString()}`,
         `- **Summary:** ${result.error_count} error(s), ${result.warning_count} warning(s), ${result.total_findings} total finding(s)`,
-        result.ai_summary ? `- **AI Overview:** ${result.ai_summary}` : "",
+        result.ai_summary ? `- **AI Overview:** ${result.ai_summary}` : null,
         "",
         "## Findings",
         ...result.findings.map(
@@ -28,7 +28,7 @@ export function downloadMarkdownReport(result, code) {
         "~~~" + result.language,
         code,
         "~~~",
-    ].filter(Boolean);
+    ].filter((line) => line !== null);
 
     const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);

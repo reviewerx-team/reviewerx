@@ -14,13 +14,18 @@ def analyze_cpp(code: str) -> list[Finding]:
     )
 
     if returncode < 0:
+        is_missing = returncode == -2
         findings.append(
             Finding(
                 language="cpp",
                 tool="g++",
-                category="analyzer_unavailable",
+                category="analyzer_unavailable" if is_missing else "analyzer_error",
                 severity="info",
-                message="g++ compiler is not installed on this machine yet. Install MinGW/MSYS2 or run via Docker to enable C++ checks.",
+                message=(
+                    "g++ compiler is not installed on this machine yet. Install MinGW/MSYS2 or run via Docker to enable C++ checks."
+                    if is_missing
+                    else (stderr.strip() or "C++ analyzer failed to complete.")
+                ),
                 evidence=stderr.strip() or None,
             )
         )

@@ -53,7 +53,11 @@ export default function ResultsPanel({
               }`}
           >
             <div className="flex items-center gap-2 font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              {verifyResult.verified ? (
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-amber-400" />
+              )}
               <span>Fix Verification</span>
             </div>
             <p className="text-xs mt-1 text-slate-200">{verifyResult.summary}</p>

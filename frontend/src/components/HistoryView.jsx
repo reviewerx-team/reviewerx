@@ -12,26 +12,40 @@ import { fetchHistory } from "../api/client";
 
 export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
     const [history, setHistory] = useState(null);
-    const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
+    const [fetchedKey, setFetchedKey] = useState("");
 
-    async function load() {
-        if (!user) return;
-        setLoading(true);
-        setError("");
-        try {
-            const data = await fetchHistory();
-            setHistory(data);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    }
+    const requestKey = user ? `${user.id}:${reloadKey}` : "";
+    const loading = Boolean(user) && fetchedKey !== requestKey;
 
     useEffect(() => {
-        load();
-    }, [user]);
+        if (!user) return;
+        let cancelled = false;
+        const currentKey = `${user.id}:${reloadKey}`;
+
+        fetchHistory()
+            .then((data) => {
+                if (cancelled) return;
+                setHistory(data);
+                setError("");
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setError(err.message);
+            })
+            .finally(() => {
+                if (!cancelled) setFetchedKey(currentKey);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user, reloadKey]);
+
+    function load() {
+        setReloadKey((k) => k + 1);
+    }
 
     if (!user) {
         return (

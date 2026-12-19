@@ -8,15 +8,15 @@ const QUICK_PROMPTS = [
     "What edge cases could break this code?",
 ];
 
-export default function BugChat({ language, code, findings, mode }) {
+export default function BugChat({ language, code, findings, mode, resetKey }) {
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
 
-    // Reset chat when user switches language
+    // Reset chat when user switches language, uploads a file, or loads a saved review
     useEffect(() => {
         setMessages([]);
-    }, [language]);
+    }, [language, resetKey]);
 
     async function sendQuestion(questionText) {
         const q = questionText.trim();

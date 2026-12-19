@@ -3,12 +3,23 @@ from schemas import Finding
 from services.runner import run_tool_on_code
 
 
+def _extract_public_class_name(code: str) -> str:
+    """Extract the public class name while ignoring comments and string literals."""
+    stripped = re.sub(
+        r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"',
+        " ",
+        code,
+        flags=re.DOTALL,
+    )
+    match = re.search(r"\bpublic\s+class\s+([A-Za-z_]\w*)", stripped)
+    return f"{match.group(1)}.java" if match else "Main.java"
+
+
 def analyze_java(code: str) -> list[Finding]:
     findings: list[Finding] = []
 
     # Match Java's rule: public class Foo must live in Foo.java
-    class_match = re.search(r"\bpublic\s+class\s+([A-Za-z_]\w*)", code)
-    filename = f"{class_match.group(1)}.java" if class_match else "Main.java"
+    filename = _extract_public_class_name(code)
 
     returncode, _stdout, stderr = run_tool_on_code(
         code=code,
@@ -22,9 +33,9 @@ def analyze_java(code: str) -> list[Finding]:
             Finding(
                 language="java",
                 tool="javac",
-                category="analyzer_error",
+                category="analyzer_unavailable" if returncode == -2 else "analyzer_error",
                 severity="info",
-                message=stderr or "Java compiler (javac) is not available.",
+                message=stderr.strip() or "Java compiler (javac) is not available.",
             )
         )
         return findings

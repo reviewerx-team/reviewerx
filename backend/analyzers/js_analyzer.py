@@ -20,9 +20,9 @@ def analyze_javascript(code: str) -> list[Finding]:
             Finding(
                 language="javascript",
                 tool="node",
-                category="analyzer_error",
+                category="analyzer_unavailable" if returncode == -2 else "analyzer_error",
                 severity="info",
-                message=stderr or "Node.js analyzer could not run.",
+                message=stderr.strip() or "Node.js analyzer could not run.",
             )
         )
         return findings

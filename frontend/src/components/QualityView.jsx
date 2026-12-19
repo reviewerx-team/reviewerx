@@ -7,26 +7,42 @@ const SECURITY_DEMO =
 
 export default function QualityView({ language, code, onLoadSecurityDemo }) {
     const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
+    const [fetchedKey, setFetchedKey] = useState("");
 
-    async function runCheck(targetLang = language, targetCode = code) {
-        if (!targetCode.trim()) return;
-        setLoading(true);
-        setError("");
-        try {
-            const res = await fetchQuality(targetLang, targetCode);
-            setData(res);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    }
+    const isPython = language === "python";
+    const hasCode = Boolean(code.trim());
+    const requestKey = hasCode ? `${language}:${reloadKey}:${code}` : "";
+    const loading = hasCode && fetchedKey !== requestKey;
 
     useEffect(() => {
-        runCheck();
-    }, [language, code]);
+        if (!hasCode) return;
+        let cancelled = false;
+        const currentKey = `${language}:${reloadKey}:${code}`;
+
+        fetchQuality(language, code)
+            .then((res) => {
+                if (cancelled) return;
+                setData(res);
+                setError("");
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setError(err.message);
+            })
+            .finally(() => {
+                if (!cancelled) setFetchedKey(currentKey);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [language, code, hasCode, reloadKey]);
+
+    function runCheck() {
+        setReloadKey((k) => k + 1);
+    }
 
     return (
         <div className="space-y-5">
@@ -84,12 +100,18 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
                         </div>
 
                         <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400 mb-1">Security Alerts (Bandit)</div>
+                            <div className="text-xs text-slate-400 mb-1">
+                                {isPython ? "Security Alerts (Bandit)" : "Security Scan (Python Only)"}
+                            </div>
                             <div
-                                className={`text-3xl font-bold ${data.security_issues.length > 0 ? "text-red-400" : "text-emerald-400"
+                                className={`text-3xl font-bold ${!isPython
+                                        ? "text-slate-500"
+                                        : data.security_issues.length > 0
+                                            ? "text-red-400"
+                                            : "text-emerald-400"
                                     }`}
                             >
-                                {data.security_issues.length}
+                                {isPython ? data.security_issues.length : "N/A"}
                             </div>
                         </div>
                     </div>
@@ -146,7 +168,12 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
                             )}
                             <span>Security Findings</span>
                         </div>
-                        {data.security_issues.length === 0 ? (
+                        {!isPython ? (
+                            <p className="text-xs text-slate-400">
+                                Bandit security scanning is supported for Python snippets only. Click{" "}
+                                <strong className="text-amber-200">Load Python Security Demo</strong> to test it.
+                            </p>
+                        ) : data.security_issues.length === 0 ? (
                             <p className="text-xs text-emerald-300">
                                 No Bandit security issues detected in this snippet.
                             </p>

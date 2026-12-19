@@ -54,6 +54,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [jumpTarget, setJumpTarget] = useState(null);
+  const [chatResetKey, setChatResetKey] = useState(0);
 
   const [showTests, setShowTests] = useState(false);
   const [testData, setTestData] = useState(null);
@@ -92,6 +93,7 @@ export default function App() {
     setResult(null);
     setVerifyResult(null);
     setError("");
+    setChatResetKey((k) => k + 1);
   }
 
   function handleFileUpload(detectedLang, fileContent, uploadedName) {
@@ -101,6 +103,7 @@ export default function App() {
     setResult(null);
     setVerifyResult(null);
     setError("");
+    setChatResetKey((k) => k + 1);
   }
 
   async function handleReview() {
@@ -444,6 +447,7 @@ export default function App() {
               code={code}
               findings={result?.findings}
               mode={mode}
+              resetKey={chatResetKey}
             />
           </>
         )}
@@ -473,6 +477,7 @@ export default function App() {
               setFileName("");
               setResult(null);
               setVerifyResult(null);
+              setChatResetKey((k) => k + 1);
               setActiveTab("review");
             }}
           />

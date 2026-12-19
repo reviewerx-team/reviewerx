@@ -4,16 +4,10 @@ from typing import Optional
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from services.gemini_config import get_model_chain
 from schemas import ExplainMode, Finding, Language
 
 load_dotenv()
-
-MODEL_CHAIN = [
-    os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-    "gemini-3.8-flash",
-    "gemini-4-hydrogen",
-    "gemini-2.5-flash-lite",
-]
 
 
 def enrich_with_ai(
@@ -80,7 +74,7 @@ STRICT RULES:
 
     client = genai.Client(api_key=api_key)
 
-    for model_name in dict.fromkeys(MODEL_CHAIN):
+    for model_name in get_model_chain():
         try:
             response = client.models.generate_content(
                 model=model_name,

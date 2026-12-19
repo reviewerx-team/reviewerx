@@ -48,9 +48,9 @@ def analyze_python(code: str) -> list[Finding]:
             Finding(
                 language="python",
                 tool="ruff",
-                category="analyzer_error",
+                category="analyzer_unavailable" if returncode == -2 else "analyzer_error",
                 severity="info",
-                message=stderr or "Ruff analyzer could not run.",
+                message=stderr.strip() or "Ruff analyzer could not run.",
             )
         )
         return findings

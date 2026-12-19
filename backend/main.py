@@ -3,17 +3,22 @@ import os
 import shutil
 from typing import Optional
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection, get_review_history, save_review_to_db
-from schemas import ReviewRequest, ReviewResponse, VerifyRequest, VerifyResponse
+from schemas import (
+    AskRequest,
+    CodeRequest,
+    ReviewRequest,
+    ReviewResponse,
+    VerifyRequest,
+    VerifyResponse,
+)
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
 from services.auth import get_optional_user_id
 from services.quality_analyzer import analyze_quality
 from services.test_generator import generate_unit_tests
-from typing import Any
-from pydantic import BaseModel, Field
 from services.bug_chat import answer_bug_question
 
 load_dotenv()
@@ -76,16 +81,17 @@ def review_code(
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
 
-    quality = analyze_quality(request.language, request.code)
-    save_review_to_db(
-        language=request.language,
-        source_code=request.code,
-        findings=findings,
-        error_count=error_count,
-        warn_count=warning_count,
-        quality_score=quality["maintainability_score"],
-        user_id=user_id,
-    )
+    if user_id:
+        quality = analyze_quality(request.language, request.code)
+        save_review_to_db(
+            language=request.language,
+            source_code=request.code,
+            findings=findings,
+            error_count=error_count,
+            warn_count=warning_count,
+            quality_score=quality["maintainability_score"],
+            user_id=user_id,
+        )
 
     return ReviewResponse(
         language=request.language,
@@ -107,13 +113,18 @@ def verify_fix(request: VerifyRequest):
     orig_errors = sum(1 for f in original_findings if f.severity == "error")
     new_errors = sum(1 for f in new_findings if f.severity == "error")
     resolved = max(0, len(original_findings) - len(new_findings))
-    verified = len(new_findings) < len(original_findings) and new_errors <= orig_errors
 
-    if len(new_findings) == 0:
+    if len(original_findings) == 0 and len(new_findings) == 0:
+        verified = True
+        summary = "No static findings were present before or after the change."
+    elif len(new_findings) == 0:
+        verified = True
         summary = f"Verified: all {len(original_findings)} static finding(s) resolved with 0 remaining issues."
-    elif verified:
+    elif len(new_findings) < len(original_findings) and new_errors <= orig_errors:
+        verified = True
         summary = f"Partially verified: {resolved} finding(s) resolved, {len(new_findings)} remaining."
     else:
+        verified = False
         summary = f"Not resolved: {len(new_findings)} finding(s) still detected after applying the fix."
 
     return VerifyResponse(
@@ -130,26 +141,21 @@ def verify_fix(request: VerifyRequest):
 
 
 @app.post("/api/quality")
-def check_quality(request: ReviewRequest):
+def check_quality(request: CodeRequest):
     return analyze_quality(request.language, request.code)
 
 
 @app.get("/api/history")
 def list_history(
-    limit: int = 25,
+    limit: int = Query(25, ge=1, le=100),
     user_id: Optional[str] = Depends(get_optional_user_id),
 ):
     return get_review_history(user_id=user_id, limit=limit)
+
+
 @app.post("/api/generate-tests")
-def create_unit_tests(request: ReviewRequest):
-    return generate_unit_tests(request.language, request.code)  
-class AskRequest(BaseModel):
-    language: str
-    code: str = Field(..., min_length=1, max_length=50000)
-    findings: list[dict[str, Any]] = []
-    question: str = Field(..., min_length=1, max_length=1000)
-    mode: str = "beginner"
-    history: list[dict[str, str]] = []
+def create_unit_tests(request: CodeRequest):
+    return generate_unit_tests(request.language, request.code)
 
 
 @app.post("/api/ask")
@@ -161,4 +167,4 @@ def ask_bug_mentor(request: AskRequest):
         question=request.question,
         mode=request.mode,
         history=request.history,
-    )  
+    )

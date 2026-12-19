@@ -5,14 +5,9 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-load_dotenv()
+from services.gemini_config import get_model_chain
 
-MODEL_CHAIN = [
-    os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-    "gemini-3.8-flash",
-    "gemini-4-hydrogen",
-    "gemini-2.5-flash-lite",
-]
+load_dotenv()
 
 FRAMEWORK_MAP = {
     "python": "pytest",
@@ -58,7 +53,7 @@ Respond ONLY with valid JSON matching this exact structure:
 
     client = genai.Client(api_key=api_key)
 
-    for model_name in dict.fromkeys(MODEL_CHAIN):
+    for model_name in get_model_chain():
         try:
             response = client.models.generate_content(
                 model=model_name,

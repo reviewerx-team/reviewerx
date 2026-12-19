@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 Language = Literal["python", "javascript", "java", "cpp"]
@@ -6,11 +6,23 @@ Severity = Literal["error", "warning", "info"]
 ExplainMode = Literal["beginner", "developer"]
 
 
-class ReviewRequest(BaseModel):
+class CodeRequest(BaseModel):
     language: Language
     code: str = Field(..., min_length=1, max_length=50000)
+
+
+class ReviewRequest(CodeRequest):
     mode: ExplainMode = "beginner"
     use_ai: bool = True
+
+
+class AskRequest(BaseModel):
+    language: Language
+    code: str = Field(..., min_length=1, max_length=50000)
+    findings: list[dict[str, Any]] = []
+    question: str = Field(..., min_length=1, max_length=1000)
+    mode: ExplainMode = "beginner"
+    history: list[dict[str, str]] = []
 
 
 class Finding(BaseModel):
