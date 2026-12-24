@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 Language = Literal["python", "javascript", "java", "cpp"]
 Severity = Literal["error", "warning", "info"]
 ExplainMode = Literal["beginner", "developer"]
+LLMProvider = Literal["gemini", "ollama"]
 
 
 class CodeRequest(BaseModel):
@@ -11,9 +12,14 @@ class CodeRequest(BaseModel):
     code: str = Field(..., min_length=1, max_length=50000)
 
 
+class TestGenRequest(CodeRequest):
+    provider: Optional[LLMProvider] = None
+
+
 class ReviewRequest(CodeRequest):
     mode: ExplainMode = "beginner"
     use_ai: bool = True
+    provider: Optional[LLMProvider] = None
 
 
 class AskRequest(BaseModel):
@@ -23,6 +29,7 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000)
     mode: ExplainMode = "beginner"
     history: list[dict[str, str]] = []
+    provider: Optional[LLMProvider] = None
 
 
 class Finding(BaseModel):
@@ -47,6 +54,7 @@ class ReviewResponse(BaseModel):
     findings: list[Finding]
     ai_enabled: bool = False
     ai_summary: Optional[str] = None
+    ai_model: Optional[str] = None
     fixed_code: Optional[str] = None
     disclaimer: str = (
         "Findings are based on parser, compiler, or static-analysis evidence. "

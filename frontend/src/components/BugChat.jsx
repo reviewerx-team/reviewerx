@@ -8,7 +8,7 @@ const QUICK_PROMPTS = [
     "What edge cases could break this code?",
 ];
 
-export default function BugChat({ language, code, findings, mode, resetKey }) {
+export default function BugChat({ language, code, findings, mode, resetKey, provider }) {
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
@@ -28,7 +28,7 @@ export default function BugChat({ language, code, findings, mode, resetKey }) {
         setLoading(true);
 
         try {
-            const res = await askReviewerX(language, code, findings, q, mode, updated);
+            const res = await askReviewerX(language, code, findings, q, mode, updated, provider);
             const reply = res.success
                 ? res.answer
                 : res.error || "Could not answer right now.";

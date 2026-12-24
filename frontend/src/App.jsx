@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   Code2,
   ShieldCheck,
+  GitBranch,
+  FolderGit2,
   History,
   Sparkles,
   Download,
@@ -12,6 +14,7 @@ import {
   User,
   Menu,
   X,
+  Cpu,
 } from "lucide-react";
 import {
   fetchHealth,
@@ -25,6 +28,8 @@ import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
 import QualityView from "./components/QualityView";
 import HistoryView from "./components/HistoryView";
+import DiagramStudio from "./components/DiagramStudio";
+import RepoAnalyzerView from "./components/RepoAnalyzerView";
 import AuthModal from "./components/AuthModal";
 import UnitTestsModal from "./components/UnitTestsModal";
 import BugChat from "./components/BugChat";
@@ -48,6 +53,7 @@ export default function App() {
   const [fileName, setFileName] = useState("");
   const [mode, setMode] = useState("beginner");
   const [useAi, setUseAi] = useState(true);
+  const [llmProvider, setLlmProvider] = useState("gemini");
   const [result, setResult] = useState(null);
   const [verifyResult, setVerifyResult] = useState(null);
   const [undoSnapshot, setUndoSnapshot] = useState(null);
@@ -115,7 +121,13 @@ export default function App() {
     setVerifyResult(null);
     setUndoSnapshot(null);
     try {
-      const data = await submitCodeReview(language, code, mode, useAi);
+      const data = await submitCodeReview(
+        language,
+        code,
+        mode,
+        useAi,
+        activeProvider
+      );
       setResult(data);
     } catch (err) {
       setError(err.message);
@@ -168,7 +180,7 @@ export default function App() {
     setTestError("");
     setTestData(null);
     try {
-      const res = await generateUnitTests(language, code);
+      const res = await generateUnitTests(language, code, activeProvider);
       if (!res.success) throw new Error(res.error || "Could not generate tests.");
       setTestData(res);
     } catch (err) {
@@ -177,6 +189,9 @@ export default function App() {
       setTestLoading(false);
     }
   }
+
+  const ollamaAvailable = Boolean(health?.ollama_configured);
+  const activeProvider = llmProvider === "ollama" && ollamaAvailable ? "ollama" : "gemini";
 
   const sidebarContent = (
     <>
@@ -217,6 +232,24 @@ export default function App() {
             <ShieldCheck className="w-4 h-4" /> Code Quality
           </button>
           <button
+            onClick={() => switchTab("diagrams")}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "diagrams"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+              }`}
+          >
+            <GitBranch className="w-4 h-4" /> Diagrams
+          </button>
+          <button
+            onClick={() => switchTab("repo")}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "repo"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+              }`}
+          >
+            <FolderGit2 className="w-4 h-4" /> Repo Analyzer
+          </button>
+          <button
             onClick={() => switchTab("history")}
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === "history"
                 ? "bg-blue-600/20 text-blue-300 border border-blue-500/30"
@@ -254,6 +287,41 @@ export default function App() {
             <LogIn className="w-3.5 h-3.5" /> Sign In (Save History)
           </button>
         )}
+
+        <div className="px-2.5 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 space-y-2 text-xs">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+            <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+            <span>AI Backend</span>
+          </div>
+          <div className="grid grid-cols-2 gap-1 rounded-md bg-slate-950 p-0.5 border border-slate-800 text-[11px]">
+            <button
+              onClick={() => setLlmProvider("gemini")}
+              className={`px-2 py-1 rounded font-medium transition cursor-pointer ${activeProvider === "gemini"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-400 hover:text-slate-200"
+                }`}
+            >
+              Gemini
+            </button>
+            <button
+              onClick={() => ollamaAvailable && setLlmProvider("ollama")}
+              disabled={!ollamaAvailable}
+              title={
+                ollamaAvailable
+                  ? `Use local Ollama (${health?.llm_provider?.ollama_model || "local"})`
+                  : "Configure OLLAMA_BASE_URL on backend for offline lab mode"
+              }
+              className={`px-2 py-1 rounded font-medium transition ${activeProvider === "ollama"
+                  ? "bg-emerald-600 text-white cursor-pointer"
+                  : ollamaAvailable
+                    ? "text-slate-400 hover:text-slate-200 cursor-pointer"
+                    : "text-slate-600 cursor-not-allowed"
+                }`}
+            >
+              Ollama
+            </button>
+          </div>
+        </div>
 
         <div className="px-2 py-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
           <div className="flex items-center gap-2">
@@ -362,7 +430,11 @@ export default function App() {
                 ? "Code Review Studio"
                 : activeTab === "quality"
                   ? "Code Quality & Security"
-                  : "Review History"}
+                  : activeTab === "diagrams"
+                    ? "Visual Diagram Studio"
+                    : activeTab === "repo"
+                      ? "Project & Repo Analyzer"
+                      : "Review History"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
               Detect → Explain → Fix → Verify with evidence-backed diagnostics.
@@ -464,6 +536,7 @@ export default function App() {
               findings={result?.findings}
               mode={mode}
               resetKey={chatResetKey}
+              provider={activeProvider}
             />
           </>
         )}
@@ -479,6 +552,10 @@ export default function App() {
             }}
           />
         )}
+
+        {activeTab === "diagrams" && <DiagramStudio language={language} code={code} />}
+
+        {activeTab === "repo" && <RepoAnalyzerView />}
 
         {activeTab === "history" && (
           <HistoryView

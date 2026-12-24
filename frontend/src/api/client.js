@@ -18,11 +18,19 @@ export async function fetchHealth() {
     return res.json();
 }
 
-export async function submitCodeReview(language, code, mode = "beginner", useAi = true) {
+export async function submitCodeReview(
+    language,
+    code,
+    mode = "beginner",
+    useAi = true,
+    provider = undefined
+) {
+    const body = { language, code, mode, use_ai: useAi };
+    if (provider) body.provider = provider;
     const res = await fetch(`${API_BASE}/api/review`, {
         method: "POST",
         headers: await getAuthHeaders(),
-        body: JSON.stringify({ language, code, mode, use_ai: useAi }),
+        body: JSON.stringify(body),
     });
 
     if (!res.ok) {
@@ -69,28 +77,40 @@ export async function fetchHistory() {
     return res.json();
 }
 
-export async function generateUnitTests(language, code) {
+export async function generateUnitTests(language, code, provider = undefined) {
+    const body = { language, code };
+    if (provider) body.provider = provider;
     const res = await fetch(`${API_BASE}/api/generate-tests`, {
         method: "POST",
         headers: await getAuthHeaders(),
-        body: JSON.stringify({ language, code }),
+        body: JSON.stringify(body),
     });
 
     if (!res.ok) throw new Error(`Test generation failed (${res.status})`);
     return res.json();
 }
-export async function askReviewerX(language, code, findings, question, mode, history) {
+export async function askReviewerX(
+    language,
+    code,
+    findings,
+    question,
+    mode,
+    history,
+    provider = undefined
+) {
+    const body = {
+        language,
+        code,
+        findings: findings || [],
+        question,
+        mode,
+        history,
+    };
+    if (provider) body.provider = provider;
     const res = await fetch(`${API_BASE}/api/ask`, {
         method: "POST",
         headers: await getAuthHeaders(),
-        body: JSON.stringify({
-            language,
-            code,
-            findings: findings || [],
-            question,
-            mode,
-            history,
-        }),
+        body: JSON.stringify(body),
     });
 
     if (!res.ok) throw new Error(`Chat request failed (${res.status})`);

@@ -1,3 +1,4 @@
+import os
 import re
 from schemas import Finding
 from services.runner import run_tool_on_code
@@ -9,7 +10,16 @@ def analyze_cpp(code: str) -> list[Finding]:
     returncode, _stdout, stderr = run_tool_on_code(
         code=code,
         filename="snippet.cpp",
-        command_builder=lambda path: ["g++", "-Wall", "-Wextra", "-fsyntax-only", path],
+        command_builder=lambda path: [
+            "g++",
+            "-Wall",
+            "-Wextra",
+            "-Wreturn-type",
+            "-c",
+            "-o",
+            os.devnull,
+            path,
+        ],
         timeout_seconds=10,
     )
 
@@ -31,12 +41,12 @@ def analyze_cpp(code: str) -> list[Finding]:
         )
         return findings
 
-    pattern = re.compile(r"snippet\.cpp:(\d+):(\d+):\s*(fatal error|error|warning):\s*(.+)")
+    pattern = re.compile(r"snippet\.cpp:(\d+)(?::(\d+))?:\s*(fatal error|error|warning):\s*(.+)")
     for line in stderr.splitlines():
         match = pattern.search(line)
         if match:
             line_no = int(match.group(1))
-            col_no = int(match.group(2))
+            col_no = int(match.group(2)) if match.group(2) else None
             raw_sev = match.group(3)
             sev = "warning" if raw_sev == "warning" else "error"
             msg = match.group(4).strip()

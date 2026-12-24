@@ -11,12 +11,14 @@ from schemas import (
     CodeRequest,
     ReviewRequest,
     ReviewResponse,
+    TestGenRequest,
     VerifyRequest,
     VerifyResponse,
 )
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
 from services.auth import get_optional_user_id
+from services.llm_provider import get_provider_status, is_gemini_configured, is_ollama_configured
 from services.quality_analyzer import analyze_quality
 from services.test_generator import generate_unit_tests
 from services.bug_chat import answer_bug_question
@@ -43,11 +45,14 @@ app.add_middleware(
 @app.get("/health")
 def health_check():
     db_ok, db_info = check_db_connection()
+    provider_status = get_provider_status()
     return {
         "status": "ready",
         "database_connected": db_ok,
         "database": db_info,
-        "ai_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "ai_configured": is_gemini_configured() or is_ollama_configured(),
+        "ollama_configured": is_ollama_configured(),
+        "llm_provider": provider_status,
         "tools": {
             "python": True,
             "ruff": importlib.util.find_spec("ruff") is not None,
@@ -68,14 +73,16 @@ def review_code(
     findings = run_analyzer(request.language, request.code)
     ai_enabled = False
     ai_summary = None
+    ai_model = None
     fixed_code = None
 
     if request.use_ai and findings:
-        findings, ai_enabled, ai_summary, fixed_code = enrich_with_ai(
+        findings, ai_enabled, ai_summary, fixed_code, ai_model = enrich_with_ai(
             language=request.language,
             code=request.code,
             findings=findings,
             mode=request.mode,
+            provider=request.provider,
         )
 
     error_count = sum(1 for f in findings if f.severity == "error")
@@ -101,6 +108,7 @@ def review_code(
         findings=findings,
         ai_enabled=ai_enabled,
         ai_summary=ai_summary,
+        ai_model=ai_model,
         fixed_code=fixed_code,
     )
 
@@ -154,8 +162,8 @@ def list_history(
 
 
 @app.post("/api/generate-tests")
-def create_unit_tests(request: CodeRequest):
-    return generate_unit_tests(request.language, request.code)
+def create_unit_tests(request: TestGenRequest):
+    return generate_unit_tests(request.language, request.code, provider=request.provider)
 
 
 @app.post("/api/ask")
@@ -167,4 +175,5 @@ def ask_bug_mentor(request: AskRequest):
         question=request.question,
         mode=request.mode,
         history=request.history,
+        provider=request.provider,
     )

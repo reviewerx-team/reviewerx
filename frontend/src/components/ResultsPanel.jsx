@@ -31,8 +31,12 @@ export default function ResultsPanel({
         <span className="text-sm font-semibold text-slate-200">Review Results</span>
         <div className="flex items-center gap-2">
           {result?.ai_enabled && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-              <Sparkles className="w-3 h-3" /> AI Explained
+            <span
+              title={result.ai_model ? `Model: ${result.ai_model}` : "AI Explained"}
+              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
+            >
+              <Sparkles className="w-3 h-3" />{" "}
+              {result.ai_model?.startsWith("ollama/") ? "Local Ollama" : "AI Explained"}
             </span>
           )}
           {result && (

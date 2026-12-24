@@ -1,13 +1,6 @@
 import json
-import os
-from typing import Any
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-
-from services.gemini_config import get_model_chain
-
-load_dotenv()
+from typing import Any, Optional
+from services.llm_provider import generate_text
 
 FRAMEWORK_MAP = {
     "python": "pytest",
@@ -17,18 +10,12 @@ FRAMEWORK_MAP = {
 }
 
 
-def generate_unit_tests(language: str, code: str) -> dict[str, Any]:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+def generate_unit_tests(
+    language: str,
+    code: str,
+    provider: Optional[str] = None,
+) -> dict[str, Any]:
     framework = FRAMEWORK_MAP.get(language, "standard unit tests")
-
-    if not api_key:
-        return {
-            "success": False,
-            "framework": framework,
-            "edge_cases": [],
-            "test_code": "",
-            "error": "GEMINI_API_KEY is not configured.",
-        }
 
     prompt = f"""You are ReviewerX, a software testing assistant.
 Language: {language}
@@ -51,33 +38,39 @@ Respond ONLY with valid JSON matching this exact structure:
 --- SOURCE CODE END ---
 """
 
-    client = genai.Client(api_key=api_key)
+    raw_text, model_used, err = generate_text(
+        prompt,
+        json_mode=True,
+        temperature=0.2,
+        provider=provider,
+    )
+    if not raw_text:
+        return {
+            "success": False,
+            "framework": framework,
+            "edge_cases": [],
+            "test_code": "",
+            "model_used": None,
+            "error": err or "All AI models are temporarily busy. Please try again in a moment.",
+        }
 
-    for model_name in get_model_chain():
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.2,
-                ),
-            )
-            data = json.loads(response.text)
-            return {
-                "success": True,
-                "framework": data.get("framework", framework),
-                "edge_cases": data.get("edge_cases", []),
-                "test_code": data.get("test_code", ""),
-                "error": None,
-            }
-        except Exception as exc:
-            print(f"[Test Generator Warning - {model_name}] {exc}")
-
-    return {
-        "success": False,
-        "framework": framework,
-        "edge_cases": [],
-        "test_code": "",
-        "error": "All AI models are temporarily busy. Please try again in a moment.",
-    }
+    try:
+        data = json.loads(raw_text)
+        return {
+            "success": True,
+            "framework": data.get("framework", framework),
+            "edge_cases": data.get("edge_cases", []),
+            "test_code": data.get("test_code", ""),
+            "model_used": model_used,
+            "error": None,
+        }
+    except Exception as exc:
+        print(f"[Test Generator Parse Warning - {model_used}] {exc}")
+        return {
+            "success": False,
+            "framework": framework,
+            "edge_cases": [],
+            "test_code": "",
+            "model_used": model_used,
+            "error": "AI returned malformed test output. Please try again.",
+        }

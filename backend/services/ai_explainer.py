@@ -1,13 +1,7 @@
 import json
-import os
 from typing import Optional
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-from services.gemini_config import get_model_chain
+from services.llm_provider import generate_text
 from schemas import ExplainMode, Finding, Language
-
-load_dotenv()
 
 
 def enrich_with_ai(
@@ -15,14 +9,14 @@ def enrich_with_ai(
     code: str,
     findings: list[Finding],
     mode: ExplainMode = "beginner",
-) -> tuple[list[Finding], bool, Optional[str], Optional[str]]:
+    provider: Optional[str] = None,
+) -> tuple[list[Finding], bool, Optional[str], Optional[str], Optional[str]]:
     """
     Adds grounded AI explanations + a minimal corrected code snippet.
-    Returns: (updated_findings, ai_enabled, ai_summary, fixed_code)
+    Returns: (updated_findings, ai_enabled, ai_summary, fixed_code, ai_model)
     """
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or not findings:
-        return findings, False, None, None
+    if not findings:
+        return findings, False, None, None, None
 
     tone = (
         "Explain simply for a beginner student: state why it happened in plain English "
@@ -72,37 +66,34 @@ STRICT RULES:
 {json.dumps(grounded_items, indent=2)}
 """
 
-    client = genai.Client(api_key=api_key)
+    raw_text, model_used, _err = generate_text(
+        prompt,
+        json_mode=True,
+        temperature=0.2,
+        provider=provider,
+    )
+    if not raw_text:
+        return findings, False, None, None, None
 
-    for model_name in get_model_chain():
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.2,
-                ),
-            )
-            data = json.loads(response.text)
+    try:
+        data = json.loads(raw_text)
+        exp_map = {
+            item["index"]: item
+            for item in data.get("explanations", [])
+            if isinstance(item, dict) and "index" in item
+        }
+        for idx, finding in enumerate(findings):
+            if idx in exp_map:
+                finding.explanation = exp_map[idx].get("explanation") or finding.explanation
+                finding.suggestion = exp_map[idx].get("suggestion") or finding.suggestion
 
-            exp_map = {
-                item["index"]: item
-                for item in data.get("explanations", [])
-                if isinstance(item, dict) and "index" in item
-            }
-            for idx, finding in enumerate(findings):
-                if idx in exp_map:
-                    finding.explanation = exp_map[idx].get("explanation") or finding.explanation
-                    finding.suggestion = exp_map[idx].get("suggestion") or finding.suggestion
-
-            return (
-                findings,
-                True,
-                data.get("summary"),
-                data.get("fixed_code"),
-            )
-        except Exception as exc:
-            print(f"[AI Explainer Warning - {model_name}] {exc}")
-
-    return findings, False, None, None
+        return (
+            findings,
+            True,
+            data.get("summary"),
+            data.get("fixed_code"),
+            model_used,
+        )
+    except Exception as exc:
+        print(f"[AI Explainer Parse Warning - {model_used}] {exc}")
+        return findings, False, None, None, None

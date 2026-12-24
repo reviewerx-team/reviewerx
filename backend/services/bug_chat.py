@@ -1,12 +1,6 @@
 import json
-import os
-from typing import Any
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-from services.gemini_config import get_model_chain
-
-load_dotenv()
+from typing import Any, Optional
+from services.llm_provider import generate_text
 
 
 def _local_fallback_answer(
@@ -70,16 +64,8 @@ def answer_bug_question(
     question: str,
     mode: str = "beginner",
     history: list[dict[str, str]] | None = None,
+    provider: Optional[str] = None,
 ) -> dict[str, Any]:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        return {
-            "success": True,
-            "answer": _local_fallback_answer(language, code, findings, question, mode),
-            "source": "local_fallback",
-            "error": None,
-        }
-
     tone = (
         "Answer clearly and encouragingly for a beginner student in 2-4 concise sentences."
         if mode == "beginner"
@@ -106,20 +92,19 @@ Rules: Stay grounded in the source code and static findings below. Never invent 
 {question}
 """
 
-    client = genai.Client(api_key=api_key)
-
-    for model_name in get_model_chain():
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0.3),
-            )
-            text = (response.text or "").strip()
-            if text:
-                return {"success": True, "answer": text, "source": "gemini", "error": None}
-        except Exception as exc:
-            print(f"[Bug Chat Warning - {model_name}] {exc}")
+    text, model_used, _err = generate_text(
+        prompt,
+        json_mode=False,
+        temperature=0.3,
+        provider=provider,
+    )
+    if text:
+        return {
+            "success": True,
+            "answer": text,
+            "source": model_used or "gemini",
+            "error": None,
+        }
 
     return {
         "success": True,
