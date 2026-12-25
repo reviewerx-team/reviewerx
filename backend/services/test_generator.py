@@ -73,7 +73,9 @@ Respond ONLY with valid JSON matching this exact structure:
         syntax_issues = 0
         if test_code.strip():
             findings = run_analyzer(language, test_code)
-            err_findings = [f for f in findings if f.severity == "error"]
+            err_findings = [
+                f for f in findings if f.category in ("syntax_error", "compilation_error")
+            ]
             syntax_issues = len(err_findings)
             syntax_valid = syntax_issues == 0
         return {

@@ -121,6 +121,14 @@ self.onmessage = async (event) => {
   const { sourceCode, testCode } = event.data || {};
   try {
     const pyodide = await ensurePyodide();
+    const combinedSrc = `${sourceCode || ""}\n${testCode || ""}`;
+    if (/\bsqlite3\b/.test(combinedSrc)) {
+      try {
+        await pyodide.loadPackage("sqlite3");
+      } catch {
+        // Continue so Python surfaces a clear import error if package load fails
+      }
+    }
     self.postMessage({ type: "status", message: "Running tests in browser WASM..." });
     pyodide.globals.set("_rx_src", String(sourceCode || ""));
     pyodide.globals.set("_rx_test", String(testCode || ""));
