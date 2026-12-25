@@ -1,56 +1,454 @@
-import { FolderGit2, Shield, Network, Gauge } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  FolderGit2,
+  Upload,
+  Loader2,
+  AlertTriangle,
+  Network,
+  ArrowUpRight,
+  Download,
+  GitBranch,
+  Package,
+} from "lucide-react";
+import { analyzeRepoGitHub, analyzeRepoZip } from "../api/client";
 
-const PLANNED_MODULES = [
-  {
-    icon: FolderGit2,
-    title: "ZIP & Public GitHub Import",
-    desc: "Upload .zip archives or paste public GitHub repo/PR URLs to review multi-file projects safely in memory.",
-  },
-  {
-    icon: Network,
-    title: "Module Dependency & Cycle Graph",
-    desc: "Parses cross-file imports and runs DFS cycle detection to surface circular dependencies as a Mermaid schematic.",
-  },
-  {
-    icon: Gauge,
-    title: "Code Smells & Composite A–F Grade",
-    desc: "Combines Bandit, Radon, nesting depth, God functions, and duplication into a transparent Before vs. After grade.",
-  },
-  {
-    icon: Shield,
-    title: "Render-Safe Ingestion Caps",
-    desc: "Enforces ≤50 source files, ≤5 MB uncompressed, zip-slip/symlink blocking, and strict GitHub host allowlisting.",
-  },
-];
+let depMermaidReady = null;
+async function getDepMermaid() {
+  if (!depMermaidReady) {
+    depMermaidReady = import("mermaid").then((mod) => {
+      const m = mod.default;
+      m.initialize({
+        startOnLoad: false,
+        theme: "dark",
+        securityLevel: "strict",
+        flowchart: { htmlLabels: false, curve: "basis" },
+      });
+      return m;
+    });
+  }
+  return depMermaidReady;
+}
 
-export default function RepoAnalyzerView() {
+// Pure-JS uncompressed (STORE) ZIP builder for the 1-click sample project demo
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c ^= bytes[i];
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildSampleZipBlob() {
+  const entries = [
+    {
+      name: "app.py",
+      content: `from utils import compute_total\nfrom db import find_user\n\ndef handle(conn, items, name):\n    return compute_total(items), find_user(conn, name)\n`,
+    },
+    {
+      name: "utils.py",
+      content: `from app import handle\n\ndef compute_total(items):\n    tax = 18.5\n    discount = 42.25\n    return sum(items) * (1 + tax / 100) - discount\n`,
+    },
+    {
+      name: "db.py",
+      content: `def find_user(conn, user_name):\n    sql = "SELECT * FROM users WHERE name = '" + user_name + "'"\n    cur = conn.cursor()\n    return cur.execute(sql)\n`,
+    },
+  ];
+  const enc = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const e of entries) {
+    const nameBytes = enc.encode(e.name);
+    const dataBytes = enc.encode(e.content);
+    const crc = crc32(dataBytes);
+
+    const lh = new ArrayBuffer(30 + nameBytes.length);
+    const lv = new DataView(lh);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0, true);
+    lv.setUint16(8, 0, true); // STORE
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    new Uint8Array(lh, 30).set(nameBytes);
+    localParts.push(new Uint8Array(lh), dataBytes);
+
+    const ch = new ArrayBuffer(46 + nameBytes.length);
+    const cv = new DataView(ch);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    new Uint8Array(ch, 46).set(nameBytes);
+    centralParts.push(new Uint8Array(ch));
+
+    offset += 30 + nameBytes.length + dataBytes.length;
+  }
+
+  const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+  const eocd = new ArrayBuffer(22);
+  const ev = new DataView(eocd);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new File([...localParts, ...centralParts, new Uint8Array(eocd)], "sample_circular_project.zip", {
+    type: "application/zip",
+  });
+}
+
+function gradeColor(grade) {
+  if (grade === "A") return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
+  if (grade === "B") return "bg-blue-500/20 text-blue-300 border-blue-500/30";
+  if (grade === "C") return "bg-amber-500/20 text-amber-300 border-amber-500/30";
+  if (grade === "D") return "bg-orange-500/20 text-orange-300 border-orange-500/30";
+  return "bg-red-500/20 text-red-300 border-red-500/30";
+}
+
+export default function RepoAnalyzerView({ onOpenFile }) {
+  const fileRef = useRef(null);
+  const seqRef = useRef(0);
+  const [githubUrl, setGithubUrl] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [report, setReport] = useState(null);
+  const [depSvg, setDepSvg] = useState("");
+
+  const depMermaid = report?.dependency_mermaid || "";
+  useEffect(() => {
+    if (!depMermaid) {
+      const id = setTimeout(() => setDepSvg(""), 0);
+      return () => clearTimeout(id);
+    }
+    let cancelled = false;
+    const seq = ++seqRef.current;
+    getDepMermaid()
+      .then((m) => m.render(`rx-dep-${seq}`, depMermaid))
+      .then(({ svg }) => {
+        if (!cancelled) setDepSvg(svg);
+      })
+      .catch(() => {
+        if (!cancelled) setDepSvg("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [depMermaid]);
+
+  async function runZip(file) {
+    if (!file) return;
+    setLoading(true);
+    setError("");
+    try {
+      const data = await analyzeRepoZip(file);
+      setReport(data);
+    } catch (err) {
+      setError(err.message);
+      setReport(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGitHubSubmit(e) {
+    e.preventDefault();
+    if (!githubUrl.trim()) return;
+    setLoading(true);
+    setError("");
+    try {
+      const data = await analyzeRepoGitHub(githubUrl.trim());
+      setReport(data);
+    } catch (err) {
+      setError(err.message);
+      setReport(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleExportSvg() {
+    if (!depSvg) return;
+    const blob = new Blob([depSvg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "reviewerx-dependencies.svg";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-5">
-      <div className="p-5 rounded-xl border border-indigo-500/30 bg-indigo-950/20 space-y-1">
-        <div className="inline-flex items-center gap-2 text-indigo-300 font-semibold text-sm">
-          <FolderGit2 className="w-4 h-4" />
-          <span>Phase 2D — Multi-File Repo Analyzer &amp; Quality Intelligence</span>
+      {/* Ingestion Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            runZip(e.dataTransfer?.files?.[0]);
+          }}
+          className={`p-5 rounded-xl border-2 border-dashed transition space-y-3 ${
+            dragging
+              ? "border-blue-400 bg-blue-950/30"
+              : "border-slate-700 bg-slate-900/90"
+          }`}
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+            <Upload className="w-4 h-4 text-blue-400" />
+            <span>Upload Project Archive (.zip)</span>
+          </div>
+          <p className="text-xs text-slate-400">
+            Processed safely in memory (≤50 files, ≤5 MB uncompressed). Blocks zip-slip paths,
+            symlinks, binaries, and skips <span className="font-mono">node_modules</span>/
+            <span className="font-mono">venv</span>/<span className="font-mono">.git</span>.
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".zip"
+            className="hidden"
+            onChange={(e) => {
+              runZip(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => fileRef.current?.click()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" /> Choose .zip File
+            </button>
+            <button
+              onClick={() => runZip(buildSampleZipBlob())}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-950/30 hover:bg-amber-950/60 disabled:opacity-50 text-amber-200 text-xs font-medium cursor-pointer"
+            >
+              <Package className="w-3.5 h-3.5" /> Try Sample Project (Circular Import)
+            </button>
+          </div>
         </div>
-        <p className="text-xs text-slate-300 max-w-2xl">
-          This workspace will extend ReviewerX from single-file review to bounded project-scale
-          analysis, dependency schematics, circular-import detection, and composite A–F grading.
-        </p>
+
+        <form
+          onSubmit={handleGitHubSubmit}
+          className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-3"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+            <GitBranch className="w-4 h-4 text-indigo-400" />
+            <span>Analyze Public GitHub Repo or PR</span>
+          </div>
+          <p className="text-xs text-slate-400">
+            Fetches strictly from allowlisted GitHub hosts (repo zipball or PR changed files).
+          </p>
+          <input
+            type="url"
+            value={githubUrl}
+            onChange={(e) => setGithubUrl(e.target.value)}
+            placeholder="https://github.com/owner/repo or .../pull/123"
+            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+          />
+          <button
+            type="submit"
+            disabled={loading || !githubUrl.trim()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+          >
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderGit2 className="w-3.5 h-3.5" />}
+            {loading ? "Analyzing Project..." : "Analyze GitHub URL"}
+          </button>
+        </form>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {PLANNED_MODULES.map(({ icon: Icon, title, desc }) => (
-          <div
-            key={title}
-            className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-2"
-          >
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-              <Icon className="w-4 h-4 text-blue-400" />
-              <span>{title}</span>
+      {error && (
+        <div className="p-3 rounded-lg border border-red-500/40 bg-red-950/40 text-xs text-red-200">
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/60 flex items-center justify-center gap-2 text-xs text-slate-400">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span>Running multi-file static analysis, import graph &amp; DFS cycle detection...</span>
+        </div>
+      )}
+
+      {report && !loading && (
+        <>
+          {report.truncated && (
+            <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/30 text-xs text-amber-200">
+              Partial scan: {report.truncated_reason || "Reached safety limit."}
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
+          )}
+
+          {/* KPI Summary Row */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
+              <div className="text-xs text-slate-400">Files Analyzed</div>
+              <div className="text-2xl font-bold text-slate-100 mt-1">
+                {report.file_count}
+                <span className="text-xs font-normal text-slate-500 ml-1.5">
+                  ({report.skipped_count} skipped)
+                </span>
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
+              <div className="text-xs text-slate-400">Errors / Warnings</div>
+              <div className="text-2xl font-bold mt-1">
+                <span className="text-red-400">{report.total_errors}</span>
+                <span className="text-slate-600 mx-1">/</span>
+                <span className="text-amber-400">{report.total_warnings}</span>
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
+              <div className="text-xs text-slate-400">Circular Imports</div>
+              <div
+                className={`text-2xl font-bold mt-1 ${
+                  report.circular_imports.length > 0 ? "text-red-400" : "text-emerald-400"
+                }`}
+              >
+                {report.circular_imports.length}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
+              <div className="text-xs text-slate-400">Composite Grade</div>
+              <div className="flex items-center gap-2 mt-1">
+                <span
+                  className={`text-xl font-bold px-2.5 py-0.5 rounded border ${gradeColor(
+                    report.composite_grade.grade
+                  )}`}
+                >
+                  {report.composite_grade.grade}
+                </span>
+                <span className="text-sm font-mono text-slate-300">
+                  {report.composite_grade.score}/100
+                </span>
+              </div>
+            </div>
           </div>
-        ))}
-      </div>
+
+          {/* Circular Import Alerts */}
+          {report.circular_imports.length > 0 && (
+            <div className="p-4 rounded-xl border border-red-500/40 bg-red-950/30 space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-red-300">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Circular Import Cycle(s) Detected</span>
+              </div>
+              {report.circular_imports.map((cyc, idx) => (
+                <div key={idx} className="text-xs font-mono text-red-100">
+                  {cyc.join(" → ")}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Module Dependency Schematic */}
+          <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                <Network className="w-4 h-4 text-blue-400" />
+                <span>Module Dependency Schematic — {report.name}</span>
+              </div>
+              <button
+                onClick={handleExportSvg}
+                disabled={!depSvg}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Export SVG
+              </button>
+            </div>
+            <div className="p-4 bg-[#0b1120] min-h-[200px] flex items-center justify-center overflow-x-auto">
+              {depSvg ? (
+                <div
+                  className="rx-mermaid-stage w-full flex justify-center"
+                  dangerouslySetInnerHTML={{ __html: depSvg }}
+                />
+              ) : (
+                <p className="text-xs text-slate-500">No module graph edges rendered.</p>
+              )}
+            </div>
+          </div>
+
+          {/* Per-File Findings Table */}
+          <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-800 text-sm font-semibold text-slate-200">
+              Per-File Analysis ({report.file_count} files)
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-950/60 text-slate-400 text-left">
+                  <tr>
+                    <th className="py-2.5 px-4 font-medium">File</th>
+                    <th className="py-2.5 px-3 font-medium">Lang</th>
+                    <th className="py-2.5 px-3 font-medium">Err</th>
+                    <th className="py-2.5 px-3 font-medium">Warn</th>
+                    <th className="py-2.5 px-3 font-medium">Smells</th>
+                    <th className="py-2.5 px-3 font-medium">Taint</th>
+                    <th className="py-2.5 px-3 font-medium">Grade</th>
+                    <th className="py-2.5 px-4 font-medium text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {report.files.map((f) => (
+                    <tr key={f.path} className="hover:bg-slate-800/30">
+                      <td className="py-2.5 px-4 font-mono text-slate-200">{f.path}</td>
+                      <td className="py-2.5 px-3 uppercase text-slate-400">{f.language}</td>
+                      <td className="py-2.5 px-3 font-mono text-red-300">{f.error_count}</td>
+                      <td className="py-2.5 px-3 font-mono text-amber-300">{f.warning_count}</td>
+                      <td className="py-2.5 px-3 font-mono text-indigo-300">{f.smell_count}</td>
+                      <td className="py-2.5 px-3 font-mono text-rose-300">{f.taint_count}</td>
+                      <td className="py-2.5 px-3">
+                        <span className={`px-2 py-0.5 rounded border font-bold ${gradeColor(f.grade)}`}>
+                          {f.grade} ({f.score})
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <button
+                          onClick={() => f.content != null && onOpenFile?.(f.language, f.content, f.path, f.findings)}
+                          disabled={f.content == null}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600/20 hover:bg-blue-600/30 disabled:opacity-40 text-blue-200 border border-blue-500/30 cursor-pointer"
+                        >
+                          Open <ArrowUpRight className="w-3 h-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

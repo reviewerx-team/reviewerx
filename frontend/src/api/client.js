@@ -95,6 +95,40 @@ export async function runUnitTestsApi(language, sourceCode, testCode) {
     return res.json();
 }
 
+export async function analyzeRepoZip(file) {
+    const form = new FormData();
+    form.append("file", file);
+    const headers = {};
+    if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        const token = data?.session?.access_token;
+        if (token) headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE}/api/analyze-repo`, {
+        method: "POST",
+        headers,
+        body: form,
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `ZIP analysis failed (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function analyzeRepoGitHub(url) {
+    const res = await fetch(`${API_BASE}/api/analyze-repo/github`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ url }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `GitHub analysis failed (${res.status})`);
+    }
+    return res.json();
+}
+
 export async function fetchHistory() {
     const res = await fetch(`${API_BASE}/api/history`, {
         headers: await getAuthHeaders(),

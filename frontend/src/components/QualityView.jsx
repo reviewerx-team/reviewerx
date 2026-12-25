@@ -7,6 +7,7 @@ import {
     Loader2,
     Gauge,
     GitFork,
+    Bug,
 } from "lucide-react";
 import { fetchDeepAnalysis } from "../api/client";
 
@@ -114,6 +115,8 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
     const data = deep?.quality;
     const complexity = deep?.complexity;
     const taint = deep?.taint;
+    const smellData = deep?.smells;
+    const compGrade = deep?.composite_grade;
 
     return (
         <div className="space-y-5">
@@ -151,13 +154,23 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
                     {/* KPI Metric Row */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400 mb-1">Maintainability</div>
+                            <div className="text-xs text-slate-400 mb-1">Composite Grade</div>
                             <div className="flex items-baseline gap-2">
-                                <span className="text-2xl font-bold text-blue-400">
-                                    {data.maintainability_score}
+                                <span
+                                    className={`text-2xl font-bold px-2 py-0.5 rounded border ${
+                                        (compGrade?.grade || data.grade) === "A"
+                                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                                            : (compGrade?.grade || data.grade) === "B"
+                                                ? "bg-blue-500/20 text-blue-300 border-blue-500/30"
+                                                : (compGrade?.grade || data.grade) === "C"
+                                                    ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                                                    : "bg-red-500/20 text-red-300 border-red-500/30"
+                                    }`}
+                                >
+                                    {compGrade?.grade || data.grade}
                                 </span>
-                                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
-                                    Grade {data.grade}
+                                <span className="text-xs font-mono text-slate-300">
+                                    {compGrade?.score ?? data.maintainability_score}/100
                                 </span>
                             </div>
                         </div>
@@ -336,6 +349,46 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
                             </div>
                         )}
                     </div>
+
+                    {/* Code Smells & Grade Breakdown */}
+                    {smellData && (
+                        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                                    <Bug className="w-4 h-4 text-amber-400" />
+                                    <span>Code Smells ({smellData.smell_count})</span>
+                                </div>
+                                {compGrade?.breakdown && (
+                                    <span className="text-[11px] font-mono text-slate-400">
+                                        Penalties — Err: -{compGrade.breakdown.error_penalty} · Warn: -{compGrade.breakdown.warning_penalty} · Sec: -{compGrade.breakdown.security_penalty} · Smell: -{compGrade.breakdown.smell_penalty}
+                                    </span>
+                                )}
+                            </div>
+                            {smellData.smells.length === 0 ? (
+                                <p className="text-xs text-emerald-300">
+                                    No structural code smells detected (deep nesting, God functions, duplicate blocks, magic numbers, empty catch).
+                                </p>
+                            ) : (
+                                <div className="space-y-2">
+                                    {smellData.smells.map((sm, idx) => (
+                                        <div
+                                            key={idx}
+                                            className="p-3 rounded-lg bg-amber-950/20 border border-amber-500/30 text-xs space-y-1"
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-mono font-semibold text-amber-300 uppercase">
+                                                    {sm.type.replaceAll("_", " ")} · {sm.severity}
+                                                </span>
+                                                <span className="font-mono text-blue-400">Line {sm.line}</span>
+                                            </div>
+                                            <p className="text-slate-200">{sm.message}</p>
+                                            <p className="text-slate-400">Tip: {sm.suggestion}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Bandit Security Findings */}
                     <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-5">

@@ -3,13 +3,14 @@ import os
 import shutil
 from typing import Optional
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection, get_review_history, save_review_to_db
 from schemas import (
     AskRequest,
     CodeRequest,
     DiagramRequest,
+    RepoGitHubRequest,
     ReviewRequest,
     ReviewResponse,
     RunTestsRequest,
@@ -24,6 +25,8 @@ from services.complexity_analyzer import analyze_complexity
 from services.diagram_engine import generate_diagrams
 from services.llm_provider import get_provider_status, is_gemini_configured, is_ollama_configured
 from services.quality_analyzer import analyze_quality
+from services.repo_analyzer import analyze_github_url, analyze_zip_archive
+from services.smell_detector import analyze_smells, compute_composite_grade
 from services.taint_analyzer import analyze_taint
 from services.test_generator import generate_unit_tests
 from services.test_runner import is_server_test_runner_enabled, run_unit_tests
@@ -162,12 +165,60 @@ def check_quality(request: CodeRequest):
 
 @app.post("/api/analyze-deep")
 def analyze_deep(request: CodeRequest):
+    quality = analyze_quality(request.language, request.code)
+    complexity = analyze_complexity(request.language, request.code)
+    taint = analyze_taint(request.language, request.code)
+    smell_res = analyze_smells(request.language, request.code)
+    findings = run_analyzer(request.language, request.code)
+    errs = sum(1 for f in findings if f.severity == "error")
+    warns = sum(1 for f in findings if f.severity == "warning")
+    sec_high = sum(1 for x in quality["security_issues"] if x["severity"] == "high") + sum(
+        1 for x in taint["flows"] if x["severity"] == "high"
+    )
+    sec_med = sum(1 for x in quality["security_issues"] if x["severity"] == "medium") + sum(
+        1 for x in taint["flows"] if x["severity"] == "medium"
+    )
+    sec_low = sum(1 for x in quality["security_issues"] if x["severity"] == "low") + sum(
+        1 for x in taint["flows"] if x["severity"] == "low"
+    )
+    composite_grade = compute_composite_grade(
+        maintainability_score=quality["maintainability_score"],
+        error_count=errs,
+        warning_count=warns,
+        security_high=sec_high,
+        security_medium=sec_med,
+        security_low=sec_low,
+        smells=smell_res["smells"],
+    )
     return {
         "language": request.language,
-        "quality": analyze_quality(request.language, request.code),
-        "complexity": analyze_complexity(request.language, request.code),
-        "taint": analyze_taint(request.language, request.code),
+        "quality": quality,
+        "complexity": complexity,
+        "taint": taint,
+        "smells": smell_res,
+        "composite_grade": composite_grade,
     }
+
+
+@app.post("/api/analyze-repo")
+async def analyze_repo_zip(file: UploadFile = File(...)):
+    data = await file.read(10 * 1024 * 1024 + 1)
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="ZIP archive exceeds 10 MB upload limit.")
+    try:
+        return analyze_zip_archive(file.filename or "upload.zip", data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/analyze-repo/github")
+def analyze_repo_github(request: RepoGitHubRequest):
+    try:
+        return analyze_github_url(request.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not fetch GitHub repository: {exc}") from exc
 
 
 @app.post("/api/run-tests")

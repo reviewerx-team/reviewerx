@@ -40,6 +40,10 @@ class RunTestsRequest(BaseModel):
     test_code: str = Field(..., min_length=1, max_length=50000)
 
 
+class RepoGitHubRequest(BaseModel):
+    url: str = Field(..., min_length=10, max_length=500)
+
+
 class ReviewRequest(CodeRequest):
     mode: ExplainMode = "beginner"
     use_ai: bool = True

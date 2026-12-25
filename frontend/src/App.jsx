@@ -28,12 +28,12 @@ import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
 import QualityView from "./components/QualityView";
 import HistoryView from "./components/HistoryView";
-import RepoAnalyzerView from "./components/RepoAnalyzerView";
 import AuthModal from "./components/AuthModal";
 import UnitTestsModal from "./components/UnitTestsModal";
 import BugChat from "./components/BugChat";
 
 const DiagramStudio = lazy(() => import("./components/DiagramStudio"));
+const RepoAnalyzerView = lazy(() => import("./components/RepoAnalyzerView"));
 
 const SAMPLE_SNIPPETS = {
   python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
@@ -582,7 +582,40 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === "repo" && <RepoAnalyzerView />}
+        {activeTab === "repo" && (
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/80 text-center text-xs text-slate-400">
+                Loading Repo Analyzer...
+              </div>
+            }
+          >
+            <RepoAnalyzerView
+              onOpenFile={(lang, content, path, findings) => {
+                setLanguage(lang);
+                setCode(content);
+                setFileName(path);
+                setVerifyResult(null);
+                setUndoSnapshot(null);
+                setError("");
+                setChatResetKey((k) => k + 1);
+                setResult({
+                  language: lang,
+                  error_count: (findings || []).filter((f) => f.severity === "error").length,
+                  warning_count: (findings || []).filter((f) => f.severity === "warning").length,
+                  total_findings: (findings || []).length,
+                  findings: findings || [],
+                  ai_enabled: false,
+                  ai_summary: null,
+                  fixed_code: null,
+                  disclaimer:
+                    "Pre-loaded from Repo Analyzer static scan. Run Review Code for AI explanations and fixes.",
+                });
+                setActiveTab("review");
+              }}
+            />
+          </Suspense>
+        )}
 
         {activeTab === "history" && (
           <HistoryView

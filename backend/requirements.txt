@@ -7,3 +7,4 @@ ruff
 google-genai
 radon
 bandit
+python-multipart
