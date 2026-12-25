@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   fetchHealth,
+  fetchDeepAnalysis,
   submitCodeReview,
   verifyCodeFix,
   generateUnitTests,
@@ -68,6 +69,7 @@ export default function App() {
   const [testData, setTestData] = useState(null);
   const [testLoading, setTestLoading] = useState(false);
   const [testError, setTestError] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     fetchHealth().then(setHealth).catch(() => setHealth(null));
@@ -173,6 +175,24 @@ export default function App() {
     setResult(undoSnapshot.result);
     setVerifyResult(null);
     setUndoSnapshot(null);
+  }
+
+  async function handleExport(format) {
+    if (!result || exporting) return;
+    setExporting(true);
+    let deep;
+    try {
+      deep = await fetchDeepAnalysis(language, code);
+    } catch {
+      deep = null;
+    } finally {
+      setExporting(false);
+    }
+    if (format === "md") {
+      downloadMarkdownReport(result, code, deep);
+    } else {
+      exportPdfReport(result, code, deep);
+    }
   }
 
   async function handleGenerateTests() {
@@ -490,14 +510,16 @@ export default function App() {
               {result && (
                 <>
                   <button
-                    onClick={() => downloadMarkdownReport(result, code)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer"
+                    onClick={() => handleExport("md")}
+                    disabled={exporting}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 text-xs font-medium transition cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" /> .MD
                   </button>
                   <button
-                    onClick={() => exportPdfReport(result, code)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 text-blue-200 text-xs font-medium transition cursor-pointer"
+                    onClick={() => handleExport("pdf")}
+                    disabled={exporting}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 disabled:opacity-50 text-blue-200 text-xs font-medium transition cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" /> PDF
                   </button>

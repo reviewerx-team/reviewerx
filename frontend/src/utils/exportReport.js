@@ -13,24 +13,55 @@ function getMarkdownFence(code) {
     return "~".repeat(Math.max(3, maxLen + 1));
 }
 
-export function downloadMarkdownReport(result, code) {
+export function downloadMarkdownReport(result, code, deep = null) {
     if (!result) return;
     const fence = getMarkdownFence(code);
+    const grade = deep?.composite_grade;
+    const complexity = deep?.complexity;
+    const taint = deep?.taint;
+    const smells = deep?.smells;
+
     const lines = [
         `# ReviewerX Code Review Report`,
         `- **Language:** ${result.language.toUpperCase()}`,
         `- **Generated:** ${new Date().toLocaleString()}`,
         `- **Summary:** ${result.error_count} error(s), ${result.warning_count} warning(s), ${result.total_findings} total finding(s)`,
+        grade ? `- **Composite Quality Grade:** **${grade.grade}** (${grade.score}/100)` : null,
+        complexity ? `- **Big-O Complexity:** Time \`${complexity.overall_time}\` · Space \`${complexity.overall_space}\` (${complexity.analysis_basis})` : null,
+        taint ? `- **OWASP Taint Flows:** ${taint.flow_count}` : null,
+        smells ? `- **Code Smells:** ${smells.smell_count}` : null,
         result.ai_summary ? `- **AI Overview:** ${result.ai_summary}` : null,
+        result.ai_model ? `- **AI Model:** \`${result.ai_model}\`` : null,
         "",
         "## Findings",
-        ...result.findings.map(
-            (f, i) =>
-                `${i + 1}. **[${f.severity.toUpperCase()}] Line ${f.line ?? "—"} (${f.tool}${f.code ? " " + f.code : ""
-                })**: ${f.message}\n` +
-                (f.explanation ? `   - *AI Explanation:* ${f.explanation}\n` : "") +
-                (f.suggestion ? `   - *Suggested Fix:* ${f.suggestion}\n` : "")
-        ),
+        ...(result.findings.length === 0
+            ? ["No static issues detected."]
+            : result.findings.map(
+                (f, i) =>
+                    `${i + 1}. **[${f.severity.toUpperCase()}] Line ${f.line ?? "—"} (${f.tool}${f.code ? " " + f.code : ""})**: ${f.message}\n` +
+                    (f.explanation ? `   - *AI Explanation:* ${f.explanation}\n` : "") +
+                    (f.suggestion ? `   - *Suggested Fix:* ${f.suggestion}\n` : "")
+            )),
+        ...(taint?.flows?.length
+            ? [
+                "",
+                "## OWASP Security Taint Flows",
+                ...taint.flows.map(
+                    (fl, i) =>
+                        `${i + 1}. **[${fl.severity.toUpperCase()}] ${fl.owasp} (${fl.cwe})**: ${fl.source} (L${fl.source_line}) → ${fl.sink}\n   - *Fix:* ${fl.fix}`
+                ),
+            ]
+            : []),
+        ...(smells?.smells?.length
+            ? [
+                "",
+                "## Code Smells",
+                ...smells.smells.map(
+                    (sm, i) =>
+                        `${i + 1}. **[${sm.severity.toUpperCase()}] ${sm.type} (Line ${sm.line})**: ${sm.message}\n   - *Tip:* ${sm.suggestion}`
+                ),
+            ]
+            : []),
         "",
         "## Submitted Code",
         fence + result.language,
@@ -47,8 +78,22 @@ export function downloadMarkdownReport(result, code) {
     URL.revokeObjectURL(url);
 }
 
-export function exportPdfReport(result, code) {
+export function exportPdfReport(result, code, deep = null) {
     if (!result) return;
+    const grade = deep?.composite_grade;
+    const complexity = deep?.complexity;
+    const taint = deep?.taint;
+    const smells = deep?.smells;
+
+    const metricsHtml = deep
+        ? `
+      <div class="metrics">
+        <div class="card"><div class="label">Composite Grade</div><div class="val">${escapeHtml(grade?.grade ?? "—")} (${escapeHtml(grade?.score ?? "—")}/100)</div></div>
+        <div class="card"><div class="label">Big-O Time / Space</div><div class="val mono">${escapeHtml(complexity?.overall_time ?? "—")} / ${escapeHtml(complexity?.overall_space ?? "—")}</div></div>
+        <div class="card"><div class="label">OWASP Taint Flows</div><div class="val">${escapeHtml(taint?.flow_count ?? 0)}</div></div>
+        <div class="card"><div class="label">Code Smells</div><div class="val">${escapeHtml(smells?.smell_count ?? 0)}</div></div>
+      </div>`
+        : "";
 
     const findingsHtml =
         result.findings.length === 0
@@ -76,6 +121,42 @@ export function exportPdfReport(result, code) {
                 })
                 .join("");
 
+    const taintHtml = taint?.flows?.length
+        ? `<h2>OWASP Security Taint Flows</h2>` +
+          taint.flows
+              .map(
+                  (fl) => `
+              <div class="finding">
+                <div class="finding-head">
+                  <span class="badge" style="background:#b91c1c;">${escapeHtml(fl.severity.toUpperCase())}</span>
+                  <span class="meta">${escapeHtml(fl.owasp)} · ${escapeHtml(fl.cwe)}</span>
+                  <span class="line">Line ${escapeHtml(fl.sink_line)}</span>
+                </div>
+                <p class="msg mono">${escapeHtml(fl.source)} (L${escapeHtml(fl.source_line)}) → ${escapeHtml(fl.sink)}</p>
+                <p class="box fix"><strong>Fix:</strong> ${escapeHtml(fl.fix)}</p>
+              </div>`
+              )
+              .join("")
+        : "";
+
+    const smellsHtml = smells?.smells?.length
+        ? `<h2>Code Smells</h2>` +
+          smells.smells
+              .map(
+                  (sm) => `
+              <div class="finding">
+                <div class="finding-head">
+                  <span class="badge" style="background:#b45309;">${escapeHtml(sm.severity.toUpperCase())}</span>
+                  <span class="meta">${escapeHtml(sm.type.replaceAll("_", " "))}</span>
+                  <span class="line">Line ${escapeHtml(sm.line)}</span>
+                </div>
+                <p class="msg">${escapeHtml(sm.message)}</p>
+                <p class="box fix"><strong>Tip:</strong> ${escapeHtml(sm.suggestion)}</p>
+              </div>`
+              )
+              .join("")
+        : "";
+
     const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -85,15 +166,20 @@ export function exportPdfReport(result, code) {
     body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; max-width: 820px; margin: 36px auto; padding: 0 24px; line-height: 1.55; }
     h1 { margin: 0 0 4px; font-size: 24px; }
     .sub { color: #475569; font-size: 13px; margin: 0 0 20px; }
-    .summary { border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; padding: 14px 16px; border-radius: 6px; margin-bottom: 22px; background: #f8fafc; }
-    h2 { font-size: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin: 24px 0 12px; }
+    .summary { border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; padding: 14px 16px; border-radius: 6px; margin-bottom: 18px; background: #f8fafc; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+    .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #ffffff; }
+    .card .label { font-size: 11px; color: #64748b; }
+    .card .val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+    h2 { font-size: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin: 22px 0 12px; }
     .finding { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; page-break-inside: avoid; }
     .finding-head { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 6px; }
     .badge { color: #fff; font-weight: 700; padding: 2px 7px; border-radius: 4px; font-size: 10px; }
     .meta { color: #64748b; font-family: monospace; }
     .line { margin-left: auto; color: #1d4ed8; font-family: monospace; font-weight: 600; }
-    .msg { margin: 0 0 8px; font-weight: 600; font-size: 14px; }
-    .box { margin: 6px 0 0; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; }
+    .msg { margin: 0 0 8px; font-weight: 600; font-size: 13.5px; }
+    .box { margin: 6px 0 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
     .ai { background: #eef2ff; border: 1px solid #c7d2fe; }
     .fix { background: #f1f5f9; border: 1px solid #cbd5e1; }
     pre { background: #0f172a; color: #f8fafc; padding: 14px; border-radius: 8px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
@@ -101,8 +187,8 @@ export function exportPdfReport(result, code) {
   </style>
 </head>
 <body>
-  <h1>ReviewerX — Code Review Report</h1>
-  <p class="sub">Language: <strong>${escapeHtml(result.language.toUpperCase())}</strong> · Generated: ${escapeHtml(new Date().toLocaleString())}</p>
+  <h1>ReviewerX — Phase-II Code Review Report</h1>
+  <p class="sub">Language: <strong>${escapeHtml(result.language.toUpperCase())}</strong> · Generated: ${escapeHtml(new Date().toLocaleString())}${result.ai_model ? ` · Model: ${escapeHtml(result.ai_model)}` : ""}</p>
 
   <div class="summary">
     <strong>Summary:</strong> ${result.error_count} error(s), ${result.warning_count} warning(s), ${result.total_findings} total finding(s)
@@ -110,8 +196,13 @@ export function exportPdfReport(result, code) {
     <p style="margin:8px 0 0;font-size:11.5px;color:#64748b;">${escapeHtml(result.disclaimer)}</p>
   </div>
 
+  ${metricsHtml}
+
   <h2>Diagnostic Findings</h2>
   ${findingsHtml}
+
+  ${taintHtml}
+  ${smellsHtml}
 
   <h2>Submitted Source Code</h2>
   <pre>${escapeHtml(code)}</pre>

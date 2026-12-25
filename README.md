@@ -1,28 +1,22 @@
 # ReviewerX
 
-**Evidence-first AI code review and debugging studio** built around the loop **`Detect → Explain → Fix → Verify`**.
+**Evidence-first AI code review, visualization, and debugging studio** built around **`Detect → Explain → Fix → Verify`**.
 
-Instead of asking an LLM to guess bugs from raw code, ReviewerX runs real parsers, compilers, and static analyzers in an isolated temporary directory first, then grounds Google Gemini explanations and minimal fixes strictly in those verified diagnostics.
+Instead of asking an LLM to guess bugs from raw code, ReviewerX runs real parsers, compilers, and static/security analyzers first, then grounds AI explanations, diagrams, fixes, and unit tests strictly in verified diagnostics.
 
 - **Live Frontend (Vercel):** https://reviewerx.vercel.app
 - **Live Backend (Render Docker):** https://reviewerx.onrender.com/health
 - **Repository:** https://github.com/reviewerx-team/reviewerx
+- **Team:** Sindhu H K (`23SECD102`) & Sameeksha G Urs (`23SECD096`) · **Guide:** Ms. Rajeshwari K (Dept. of CS&D, MUSE, University of Mysore)
 
-## Key Features
+## Phase-I Core & Phase-II Pillars
 
-- **Multi-language deterministic analysis:** Python (`ast` + Ruff), JavaScript (`node --check`), Java (`javac -Xlint:all`), and C++ (`g++ -Wall -Wextra -fsyntax-only`).
-- **Grounded AI explanations & fix loop:** Beginner/Developer tone toggle, side-by-side Before / Proposed Fix preview, `Apply Fix & Re-Verify` via `POST /api/verify`, and one-click **Restore Original**.
-- **Code Quality & Security tab:** Radon maintainability/complexity + Bandit security scanning for Python; regex-based structural complexity estimate for JavaScript, Java, and C++.
-- **Developer productivity tools:** Drag-and-drop file upload with extension detection, inline Monaco markers & click-to-jump (clamped to file length), edge-case unit test generator (`pytest`, Jest, JUnit 5, C++ `assert`), contextual **Ask ReviewerX Mentor** chat (with deterministic offline fallback), and Markdown / HTML-escaped printable PDF export.
-- **Guest-first + optional Supabase Auth:** Core review, quality, test generation, and mentor chat work without signing in. Signed-in users get private review history, recurring mistake analytics, quality trend charts, and password recovery.
-
-## Tech Stack
-
-- **Frontend:** React 19, Vite 8, Tailwind CSS v4, `@monaco-editor/react`, `lucide-react`, `@supabase/supabase-js`
-- **Backend:** FastAPI (`fastapi==0.115.12` in Docker on Python `3.11-slim`), Uvicorn, Pydantic, SQLAlchemy, `psycopg[binary]`
-- **Analyzers:** Python `ast` + Ruff, Node.js, OpenJDK (`javac`), GNU `g++`, Bandit, Radon
-- **AI:** Google Gemini via `google-genai` (`gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-4-hydrogen`)
-- **Database & Auth:** Supabase PostgreSQL + Supabase Auth
+- **Deterministic 4-Language Analysis:** Python (`python-ast` + Ruff), JavaScript (`node --check`), Java (`javac -Xlint:all`), and C++ (`g++ -Wall -Wextra -Wreturn-type -c -o /dev/null`).
+- **Grounded Hybrid AI & Fix Loop:** Cloud **Google Gemini** (`gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-4-hydrogen`) + optional env-only local **Ollama** (`OLLAMA_BASE_URL`), side-by-side diff preview, `Apply Fix & Re-Verify`, **Restore Original** undo, and grounded offline mentor chat fallback.
+- **Pillar 1 — Visual Comprehension:** Smart **10-Diagram Selector** (5 Deterministic AST + 5 Hybrid Grounded Mermaid views with eligibility badges, zoom/pan, SVG/PNG export) + **Interactive Loop & Variable State Tracer** running in a disposable **browser Pyodide WASM Web Worker** (500-step / 3s cap).
+- **Pillar 2 — Deep Algorithmic, Security & Behavioral Verification:** Static **Big-O Time & Space Complexity** analyzer, **OWASP Security Taint-Flow Schematic** (`Source → Transform → Sink` + CWE mapping + Mermaid graph), **Bandit + Radon**, self-verified unit-test generator (with 1-shot syntax-repair retry & downloadable test files), and live **Before vs. After Pyodide test runner** (server-side runner disabled by default on public Render).
+- **Pillar 3 — Project-Scale Intelligence:** Safe in-memory **`.zip` upload** & allowlisted **public GitHub Repo/PR analyzer** (≤50 files, ≤5 MB uncompressed, zip-slip/symlink/SSRF blocked), DFS **circular-import detection**, **Module Dependency Schematic**, **Code Smell Detector**, and transparent **Composite A–F Quality Grade**.
+- **Pillar 4 — Validation, Export & Privacy:** Guest-first access + optional Supabase Auth/History/Analytics, enhanced **Markdown & HTML-escaped PDF export** (Composite Grade, Big-O, OWASP taint flows, smells, findings, code), and a **60-snippet 4-language benchmark** with CSV export.
 
 ## Local Setup (Windows PowerShell)
 
@@ -32,7 +26,7 @@ cd backend
 .\venv\Scripts\activate
 python -m uvicorn main:app --reload --port 8000
 ```
-Required `backend/.env` keys: `DATABASE_URL`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` (optional: `ALLOWED_ORIGINS`, `GEMINI_MODEL`).
+`backend/.env` keys: `DATABASE_URL`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Optional: `ALLOWED_ORIGINS`, `GEMINI_MODEL`, `LLM_PROVIDER` (`gemini`|`ollama`), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `GITHUB_TOKEN`, `ENABLE_SERVER_TEST_RUNNER` (`false` by default).
 
 ### Frontend
 ```powershell
@@ -40,37 +34,44 @@ cd frontend
 npm install
 npm run dev
 ```
-Required `frontend/.env` keys: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (optional: `VITE_API_BASE`, defaults to `http://127.0.0.1:8000`).
+`frontend/.env` keys: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Optional: `VITE_API_BASE` (defaults to `http://127.0.0.1:8000`).
 
-### Tests & Benchmarks
+### Verification & Benchmark
 ```powershell
 npm --prefix frontend run lint
 npm --prefix frontend run build
 cd backend
-python tests/benchmark.py
+python tests/benchmark.py --export-csv results.csv
 ```
 
 ## API Endpoints
 
 | Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
-| `GET` | `/health` | Health status, DB connectivity, AI configuration, and available tool binaries |
-| `POST` | `/api/review` | Deterministic analysis + optional grounded AI explanation/fix (saves to DB only when authenticated) |
-| `POST` | `/api/verify` | Re-runs deterministic analysis on patched code to verify whether findings dropped |
-| `POST` | `/api/quality` | Bandit + Radon metrics for Python; structural estimate for JS/Java/C++ |
+| `GET` | `/health` | Status, DB connectivity, provider flags, `server_test_runner_enabled`, tool availability |
+| `POST` | `/api/review` | Deterministic analysis + optional grounded AI explanation/fix (saves to DB when signed in) |
+| `POST` | `/api/verify` | Deterministic re-check comparing original vs. patched code |
+| `POST` | `/api/quality` | Bandit + Radon metrics (Python) or heuristic estimate (JS/Java/C++) |
+| `POST` | `/api/analyze-deep` | Unified quality, Big-O complexity, OWASP taint-flow schematic, smells, and A–F grade |
+| `POST` | `/api/diagrams` | 10-diagram eligibility metadata + Mermaid generation (optional hybrid AI refinement) |
+| `POST` | `/api/analyze-repo` | Safe in-memory `.zip` multi-file analysis + DFS circular-import schematic |
+| `POST` | `/api/analyze-repo/github` | Allowlisted public GitHub repo zipball / PR changed-files analysis |
+| `POST` | `/api/generate-tests` | AI edge-case unit test generator with deterministic syntax check & 1-shot repair retry |
+| `POST` | `/api/run-tests` | Resource-capped test runner (disabled on public Render; opt-in via `ENABLE_SERVER_TEST_RUNNER`) |
 | `GET` | `/api/history` | Authenticated user's reviews (`limit` 1–100), `top_mistakes`, and `quality_trend` |
-| `POST` | `/api/generate-tests` | AI edge-case unit test generation tailored to the selected language |
-| `POST` | `/api/ask` | Contextual mentor chat grounded in code and findings, with offline local fallback |
+| `POST` | `/api/ask` | Contextual mentor chat with grounded deterministic offline fallback |
 
-## Benchmark Results (48-Snippet Suite, Measured Dec 19, 2026)
+## Empirical Benchmark Results (60-Snippet Suite, Measured Dec 25, 2026)
+
+Static analyzers + OWASP taint-flow engine across **60 labeled snippets** (8 buggy/security + 7 clean per language):
 
 | Language | Detection Rate | False Positives | Tool Errors | Avg Latency | Environment |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Python** | 100.0% (6/6) | 0.0% (0/6) | 0 | 141.8 ms | Local Windows (`ast` + Ruff) |
-| **JavaScript** | 100.0% (6/6) | 0.0% (0/6) | 0 | 95.4 ms | Local Windows (`node --check`) |
-| **Java** | 100.0% (6/6) | 0.0% (0/6) | 0 | 852.6 ms | Local Windows (`javac -Xlint:all`) |
-| **C++** | 83.3% (5/6) | 0.0% (0/6) | 0 | 739.1 ms (HTTP RTT) | Live Render Docker (`g++ -Wall -Wextra -fsyntax-only`) |
+| **Python** | 100.0% (8/8) | 0.0% (0/7) | 0 | 129.2 ms | Local Windows (`python-ast` + Ruff + Taint) |
+| **JavaScript** | 100.0% (8/8) | 0.0% (0/7) | 0 | 79.0 ms | Local Windows (`node --check` + Taint) |
+| **Java** | 100.0% (8/8) | 0.0% (0/7) | 0 | 637.3 ms | Local Windows (`javac -Xlint:all` + Taint) |
+| **C++** | 100.0% (8/8) | 0.0% (0/7) | 0 | 1260.3 ms (2-req RTT) | Live Render Docker (`g++ -Wall -Wextra -Wreturn-type -c -o /dev/null` + Taint) |
 
-Overall across all 48 snippets: **23/24 buggy snippets detected (95.8%)** and **0/24 false positives (0.0%)**. The single C++ miss is `int f(int x) { if (x > 0) return x; }`, because `-fsyntax-only` skips GCC's `-Wreturn-type` control-flow check.
+**Overall:** **32/32 buggy & security snippets detected (100.0%)** · **0/28 clean snippets falsely flagged (0.0%)** · **0 tool errors**.
 
-See [BLUEPRINT.md](BLUEPRINT.md) for full architecture, schema details, and academic documentation notes.
+See [BLUEPRINT.md](BLUEPRINT.md) for architecture details and [VIVA_GUIDE.md](VIVA_GUIDE.md) for the live demo script and examiner Q&A.
