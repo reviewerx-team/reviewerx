@@ -357,6 +357,10 @@ export default function App() {
       )}
       {showTests && (
         <UnitTestsModal
+          language={language}
+          code={code}
+          previousCode={undoSnapshot?.code || null}
+          serverTestRunnerEnabled={Boolean(health?.server_test_runner_enabled)}
           data={testData}
           loading={testLoading}
           error={testError}

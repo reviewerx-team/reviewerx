@@ -34,6 +34,12 @@ class TestGenRequest(CodeRequest):
     provider: Optional[LLMProvider] = None
 
 
+class RunTestsRequest(BaseModel):
+    language: Language
+    source_code: str = Field(..., min_length=1, max_length=50000)
+    test_code: str = Field(..., min_length=1, max_length=50000)
+
+
 class ReviewRequest(CodeRequest):
     mode: ExplainMode = "beginner"
     use_ai: bool = True

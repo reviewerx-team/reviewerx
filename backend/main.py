@@ -12,6 +12,7 @@ from schemas import (
     DiagramRequest,
     ReviewRequest,
     ReviewResponse,
+    RunTestsRequest,
     TestGenRequest,
     VerifyRequest,
     VerifyResponse,
@@ -19,10 +20,13 @@ from schemas import (
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
 from services.auth import get_optional_user_id
+from services.complexity_analyzer import analyze_complexity
 from services.diagram_engine import generate_diagrams
 from services.llm_provider import get_provider_status, is_gemini_configured, is_ollama_configured
 from services.quality_analyzer import analyze_quality
+from services.taint_analyzer import analyze_taint
 from services.test_generator import generate_unit_tests
+from services.test_runner import is_server_test_runner_enabled, run_unit_tests
 from services.bug_chat import answer_bug_question
 
 load_dotenv()
@@ -54,6 +58,7 @@ def health_check():
         "database": db_info,
         "ai_configured": is_gemini_configured() or is_ollama_configured(),
         "ollama_configured": is_ollama_configured(),
+        "server_test_runner_enabled": is_server_test_runner_enabled(),
         "llm_provider": provider_status,
         "tools": {
             "python": True,
@@ -153,6 +158,21 @@ def verify_fix(request: VerifyRequest):
 @app.post("/api/quality")
 def check_quality(request: CodeRequest):
     return analyze_quality(request.language, request.code)
+
+
+@app.post("/api/analyze-deep")
+def analyze_deep(request: CodeRequest):
+    return {
+        "language": request.language,
+        "quality": analyze_quality(request.language, request.code),
+        "complexity": analyze_complexity(request.language, request.code),
+        "taint": analyze_taint(request.language, request.code),
+    }
+
+
+@app.post("/api/run-tests")
+def execute_unit_tests(request: RunTestsRequest):
+    return run_unit_tests(request.language, request.source_code, request.test_code)
 
 
 @app.get("/api/history")

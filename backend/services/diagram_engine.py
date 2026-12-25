@@ -336,15 +336,17 @@ def _extract_clike_model(language: str, code: str) -> dict[str, Any]:
                 "is_orm": is_orm,
             })
 
-    # Functions / methods
+    # Populate class shorthand methods for JS/Java/C++ (e.g. class Box { run() { ... } })
     fn_pats = [
         re.compile(r"\bfunction\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"),
         re.compile(r"\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*(?:async\s+)?\(([^)]*)\)\s*=>"),
         re.compile(r"\b(?:public|private|protected|static|async|int|void|double|float|bool|boolean|String|auto|char|long)\s+(?:static\s+)?([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:\{|const\s*\{)?"),
     ]
-    keywords_skip = {"if", "for", "while", "switch", "catch", "return", "new", "sizeof"}
+    js_method_pat = re.compile(r"(?:^|[{;])\s*(?:async\s+|static\s+|get\s+|set\s+)?([A-Za-z_]\w*)\s*\(([^)]*)\)\s*\{")
+    keywords_skip = {"if", "for", "while", "switch", "catch", "return", "new", "sizeof", "function", "class"}
     seen_fns: set[str] = set()
     for idx, ln in enumerate(clean_lines, start=1):
+        matched = False
         for pat in fn_pats:
             if m := pat.search(ln):
                 fname = m.group(1)
@@ -364,7 +366,24 @@ def _extract_clike_model(language: str, code: str) -> dict[str, Any]:
                 })
                 if model["classes"]:
                     model["classes"][-1]["methods"].append(f"{fname}()")
+                matched = True
                 break
+        if not matched and language == "javascript" and model["classes"]:
+            for m in js_method_pat.finditer(ln):
+                fname = m.group(1)
+                if fname in keywords_skip or fname in seen_fns:
+                    continue
+                seen_fns.add(fname)
+                args = [a.strip().split("=")[0].strip() for a in m.group(2).split(",") if a.strip()]
+                model["functions"].append({
+                    "name": fname,
+                    "args": args[:6],
+                    "line": idx,
+                    "calls": [],
+                    "returns": 1 if "return" in clean else 0,
+                    "has_try": "try" in clean,
+                })
+                model["classes"][-1]["methods"].append(f"{fname}()")
 
     # Populate calls heuristically by scanning lines after each function declaration
     fn_names = [f["name"] for f in model["functions"]]

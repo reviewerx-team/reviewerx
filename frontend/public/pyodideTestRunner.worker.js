@@ -1,0 +1,135 @@
+/* eslint-disable no-undef */
+// Classic Web Worker — runs generated Python unit tests safely in browser Pyodide WASM.
+const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/";
+const MAX_STDOUT = 4000;
+
+let pyodidePromise = null;
+
+async function ensurePyodide() {
+  if (!pyodidePromise) {
+    self.postMessage({ type: "status", message: "Loading Python WASM runtime (first run only)..." });
+    importScripts(PYODIDE_BASE + "pyodide.js");
+    pyodidePromise = loadPyodide({ indexURL: PYODIDE_BASE });
+  }
+  return pyodidePromise;
+}
+
+const TEST_HARNESS = `
+import contextlib, io, inspect, json, math, re, sys, time, types
+
+class _RaisesCtx:
+    def __init__(self, expected):
+        self.expected = expected
+    def __enter__(self):
+        return self
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            raise AssertionError(f"Expected {self.expected} to be raised, but nothing was raised.")
+        return issubclass(exc_type, self.expected)
+
+class _Approx:
+    def __init__(self, val, rel=1e-6, abs_=1e-12):
+        self.val = val
+        self.rel = rel
+        self.abs_ = abs_
+    def __eq__(self, other):
+        return math.isclose(float(other), float(self.val), rel_tol=self.rel, abs_tol=self.abs_)
+
+class _Mark:
+    @staticmethod
+    def parametrize(argnames, argvalues):
+        def _dec(fn):
+            fn._rx_parametrize = (argnames, list(argvalues))
+            return fn
+        return _dec
+
+def _install_pytest_shim():
+    mod = types.ModuleType("pytest")
+    mod.raises = lambda exc: _RaisesCtx(exc)
+    mod.approx = lambda val, rel=1e-6, abs=1e-12: _Approx(val, rel=rel, abs_=abs)
+    mod.mark = _Mark()
+    sys.modules["pytest"] = mod
+
+def _run_reviewerx_tests(source_code, test_code, max_stdout=4000):
+    t0 = time.perf_counter()
+    out_buf = io.StringIO()
+    results = []
+    _install_pytest_shim()
+
+    # Drop imports pointing to placeholder module names (solution/snippet/main) so tests use the live editor code
+    cleaned_test_lines = []
+    for ln in test_code.splitlines():
+        if re.match(r"^\\s*(?:from\\s+(?:solution|snippet|module|code|app|your_module)\\s+import|import\\s+(?:solution|snippet|module|code|app|your_module)\\b)", ln):
+            continue
+        cleaned_test_lines.append(ln)
+    cleaned_test = "\\n".join(cleaned_test_lines)
+
+    ns = {"__name__": "__reviewerx_tests__"}
+    try:
+        with contextlib.redirect_stdout(out_buf):
+            exec(compile(source_code, "<source_under_test>", "exec"), ns, ns)
+            exec(compile(cleaned_test, "<generated_tests>", "exec"), ns, ns)
+    except Exception as exc:
+        return json.dumps({
+            "passed": 0,
+            "failed": 1,
+            "duration_ms": round((time.perf_counter() - t0) * 1000, 1),
+            "output": out_buf.getvalue()[:max_stdout],
+            "tests": [{"name": "load_error", "status": "failed", "error": f"{type(exc).__name__}: {exc}"}],
+        })
+
+    for name, obj in list(ns.items()):
+        if not name.startswith("test_") or not callable(obj):
+            continue
+        param = getattr(obj, "_rx_parametrize", None)
+        if param:
+            _argnames, argvalues = param
+            for idx, vals in enumerate(argvalues):
+                case_name = f"{name}[{idx}]"
+                try:
+                    with contextlib.redirect_stdout(out_buf):
+                        if isinstance(vals, (tuple, list)):
+                            obj(*vals)
+                        else:
+                            obj(vals)
+                    results.append({"name": case_name, "status": "passed", "error": None})
+                except Exception as exc:
+                    results.append({"name": case_name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+        else:
+            sig = inspect.signature(obj)
+            if len(sig.parameters) > 0:
+                continue
+            try:
+                with contextlib.redirect_stdout(out_buf):
+                    obj()
+                results.append({"name": name, "status": "passed", "error": None})
+            except Exception as exc:
+                results.append({"name": name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+
+    passed = sum(1 for r in results if r["status"] == "passed")
+    failed = sum(1 for r in results if r["status"] == "failed")
+    return json.dumps({
+        "passed": passed,
+        "failed": failed,
+        "duration_ms": round((time.perf_counter() - t0) * 1000, 1),
+        "output": out_buf.getvalue()[:max_stdout],
+        "tests": results,
+    })
+`;
+
+self.onmessage = async (event) => {
+  const { sourceCode, testCode } = event.data || {};
+  try {
+    const pyodide = await ensurePyodide();
+    self.postMessage({ type: "status", message: "Running tests in browser WASM..." });
+    pyodide.globals.set("_rx_src", String(sourceCode || ""));
+    pyodide.globals.set("_rx_test", String(testCode || ""));
+    pyodide.globals.set("_rx_max_out", MAX_STDOUT);
+    const raw = await pyodide.runPythonAsync(
+      TEST_HARNESS + "\n_run_reviewerx_tests(_rx_src, _rx_test, _rx_max_out)"
+    );
+    self.postMessage({ type: "result", data: JSON.parse(raw) });
+  } catch (err) {
+    self.postMessage({ type: "error", message: String(err?.message || err) });
+  }
+};

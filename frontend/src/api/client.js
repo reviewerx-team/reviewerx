@@ -69,6 +69,32 @@ export async function fetchQuality(language, code) {
     return res.json();
 }
 
+export async function fetchDeepAnalysis(language, code) {
+    const res = await fetch(`${API_BASE}/api/analyze-deep`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ language, code }),
+    });
+
+    if (!res.ok) throw new Error(`Deep analysis failed (${res.status})`);
+    return res.json();
+}
+
+export async function runUnitTestsApi(language, sourceCode, testCode) {
+    const res = await fetch(`${API_BASE}/api/run-tests`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({
+            language,
+            source_code: sourceCode,
+            test_code: testCode,
+        }),
+    });
+
+    if (!res.ok) throw new Error(`Test execution failed (${res.status})`);
+    return res.json();
+}
+
 export async function fetchHistory() {
     const res = await fetch(`${API_BASE}/api/history`, {
         headers: await getAuthHeaders(),

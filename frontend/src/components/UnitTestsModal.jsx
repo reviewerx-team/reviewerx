@@ -1,8 +1,103 @@
-import { useState } from "react";
-import { X, Copy, Check, FlaskConical, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+    X,
+    Copy,
+    Check,
+    FlaskConical,
+    Loader2,
+    Download,
+    Play,
+    CheckCircle2,
+    AlertTriangle,
+    XCircle,
+} from "lucide-react";
+import { runUnitTestsApi } from "../api/client";
 
-export default function UnitTestsModal({ data, loading, error, onClose }) {
+const EXEC_TIMEOUT_MS = 5000;
+const LOAD_TIMEOUT_MS = 30000;
+
+function runInPyodide(workerRef, sourceCode, testCode, onStatus) {
+    return new Promise((resolve, reject) => {
+        if (!workerRef.current) {
+            workerRef.current = new Worker("/pyodideTestRunner.worker.js");
+        }
+        const worker = workerRef.current;
+        let execTimer = null;
+        let loadTimer = setTimeout(() => {
+            worker.terminate();
+            workerRef.current = null;
+            reject(new Error("Timed out downloading Python WASM runtime from CDN."));
+        }, LOAD_TIMEOUT_MS);
+
+        const cleanup = () => {
+            if (loadTimer) clearTimeout(loadTimer);
+            if (execTimer) clearTimeout(execTimer);
+            loadTimer = null;
+            execTimer = null;
+        };
+
+        worker.onmessage = (e) => {
+            const msg = e.data || {};
+            if (msg.type === "status") {
+                onStatus(msg.message || "Running...");
+                if (String(msg.message).startsWith("Running tests")) {
+                    if (loadTimer) {
+                        clearTimeout(loadTimer);
+                        loadTimer = null;
+                    }
+                    execTimer = setTimeout(() => {
+                        worker.terminate();
+                        workerRef.current = null;
+                        reject(new Error("Test execution timed out after 5s. Worker terminated safely."));
+                    }, EXEC_TIMEOUT_MS);
+                }
+            } else if (msg.type === "result") {
+                cleanup();
+                resolve(msg.data);
+            } else if (msg.type === "error") {
+                cleanup();
+                reject(new Error(msg.message || "Test runner error."));
+            }
+        };
+
+        worker.onerror = (e) => {
+            cleanup();
+            worker.terminate();
+            workerRef.current = null;
+            reject(new Error(e.message || "Pyodide worker crashed."));
+        };
+
+        worker.postMessage({ sourceCode, testCode });
+    });
+}
+
+export default function UnitTestsModal({
+    language,
+    code,
+    previousCode,
+    serverTestRunnerEnabled,
+    data,
+    loading,
+    error,
+    onClose,
+}) {
+    const workerRef = useRef(null);
     const [copied, setCopied] = useState(false);
+    const [running, setRunning] = useState(false);
+    const [runStatus, setRunStatus] = useState("");
+    const [runError, setRunError] = useState("");
+    const [afterResult, setAfterResult] = useState(null);
+    const [beforeResult, setBeforeResult] = useState(null);
+    const [serverNotice, setServerNotice] = useState("");
+
+    useEffect(() => {
+        return () => {
+            if (workerRef.current) {
+                workerRef.current.terminate();
+                workerRef.current = null;
+            }
+        };
+    }, []);
 
     function handleCopy() {
         if (!data?.test_code) return;
@@ -11,16 +106,84 @@ export default function UnitTestsModal({ data, loading, error, onClose }) {
         setTimeout(() => setCopied(false), 1800);
     }
 
+    function handleDownload() {
+        if (!data?.test_code) return;
+        const filename = data.suggested_filename || "unit_tests.txt";
+        const blob = new Blob([data.test_code], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    async function handleRunTests() {
+        if (!data?.test_code) return;
+        setRunning(true);
+        setRunError("");
+        setServerNotice("");
+        setBeforeResult(null);
+        setAfterResult(null);
+
+        try {
+            if (language === "python") {
+                if (previousCode && previousCode !== code) {
+                    setRunStatus("Running tests against Before (original) code...");
+                    const bRes = await runInPyodide(workerRef, previousCode, data.test_code, setRunStatus);
+                    setBeforeResult(bRes);
+                }
+                setRunStatus("Running tests against current code...");
+                const aRes = await runInPyodide(workerRef, code, data.test_code, setRunStatus);
+                setAfterResult(aRes);
+            } else {
+                const res = await runUnitTestsApi(language, code, data.test_code);
+                if (!res.enabled) {
+                    setServerNotice(res.message);
+                } else {
+                    setAfterResult(res);
+                    if (previousCode && previousCode !== code) {
+                        const bRes = await runUnitTestsApi(language, previousCode, data.test_code);
+                        if (bRes.enabled) setBeforeResult(bRes);
+                    }
+                }
+            }
+        } catch (err) {
+            setRunError(err.message);
+        } finally {
+            setRunning(false);
+            setRunStatus("");
+        }
+    }
+
+    const canRun = Boolean(data?.test_code) && (language === "python" || serverTestRunnerEnabled);
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-                    <div className="flex items-center gap-2">
+            <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-800">
+                    <div className="flex flex-wrap items-center gap-2">
                         <FlaskConical className="w-5 h-5 text-emerald-400" />
                         <h2 className="text-base font-bold text-slate-100">Edge-Case Unit Tests</h2>
                         {data?.framework && (
                             <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                                 {data.framework}
+                            </span>
+                        )}
+                        {data && !loading && (
+                            <span
+                                className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border ${
+                                    data.syntax_valid
+                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                        : "bg-amber-500/15 text-amber-200 border-amber-500/30"
+                                }`}
+                            >
+                                {data.syntax_valid ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                ) : (
+                                    <AlertTriangle className="w-3 h-3" />
+                                )}
+                                {data.syntax_valid ? "Syntax Verified" : `${data.syntax_issues} Syntax Issue(s)`}
                             </span>
                         )}
                     </div>
@@ -33,7 +196,7 @@ export default function UnitTestsModal({ data, loading, error, onClose }) {
                     {loading && (
                         <div className="py-12 flex items-center justify-center gap-2 text-slate-400 text-sm">
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Generating edge-case unit tests...</span>
+                            <span>Generating &amp; syntax-checking edge-case unit tests...</span>
                         </div>
                     )}
 
@@ -50,7 +213,7 @@ export default function UnitTestsModal({ data, loading, error, onClose }) {
                                     <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
                                         Scenarios Covered
                                     </h3>
-                                    <ul className="space-y-1.5 text-sm text-slate-200 list-disc list-inside">
+                                    <ul className="space-y-1 text-sm text-slate-200 list-disc list-inside">
                                         {data.edge_cases.map((item, idx) => (
                                             <li key={idx}>{item}</li>
                                         ))}
@@ -58,18 +221,115 @@ export default function UnitTestsModal({ data, loading, error, onClose }) {
                                 </div>
                             )}
 
+                            {/* Live Test Execution Toolbar */}
+                            <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
+                                <div className="text-xs text-slate-300">
+                                    {language === "python"
+                                        ? "Runs safely inside your browser (Pyodide WASM · 5s cap)"
+                                        : serverTestRunnerEnabled
+                                            ? "Runs inside isolated server runner (5s cap)"
+                                            : "Server execution is disabled on public Render (browser runner supports Python)."}
+                                </div>
+                                <button
+                                    onClick={handleRunTests}
+                                    disabled={running || !canRun}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium cursor-pointer"
+                                >
+                                    {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                                    {running ? "Running..." : previousCode ? "Run Before vs. After" : "Run Tests"}
+                                </button>
+                            </div>
+
+                            {runStatus && (
+                                <div className="text-xs text-blue-300 flex items-center gap-2">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> {runStatus}
+                                </div>
+                            )}
+
+                            {runError && (
+                                <div className="p-3 rounded-lg bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+                                    {runError}
+                                </div>
+                            )}
+
+                            {serverNotice && (
+                                <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-500/30 text-amber-200 text-xs">
+                                    {serverNotice}
+                                </div>
+                            )}
+
+                            {(beforeResult || afterResult) && (
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap gap-2">
+                                        {beforeResult && (
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                                                    beforeResult.failed === 0
+                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                                        : "bg-red-500/15 text-red-300 border-red-500/30"
+                                                }`}
+                                            >
+                                                Before Fix: {beforeResult.passed} passed, {beforeResult.failed} failed ({beforeResult.duration_ms} ms)
+                                            </span>
+                                        )}
+                                        {afterResult && (
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                                                    afterResult.failed === 0
+                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                                        : "bg-red-500/15 text-red-300 border-red-500/30"
+                                                }`}
+                                            >
+                                                {beforeResult ? "After Fix" : "Result"}: {afterResult.passed} passed, {afterResult.failed} failed ({afterResult.duration_ms} ms)
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {afterResult?.tests?.length > 0 && (
+                                        <div className="rounded-lg border border-slate-800 bg-slate-950/80 divide-y divide-slate-800/70">
+                                            {afterResult.tests.map((t, i) => (
+                                                <div key={i} className="px-3 py-2 flex items-start justify-between gap-3 text-xs">
+                                                    <div className="flex items-center gap-2 font-mono text-slate-200">
+                                                        {t.status === "passed" ? (
+                                                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                                        ) : (
+                                                            <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                                                        )}
+                                                        <span>{t.name}</span>
+                                                    </div>
+                                                    {t.error && (
+                                                        <span className="text-[11px] font-mono text-red-300 break-all">
+                                                            {t.error}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <div>
-                                <div className="flex items-center justify-between mb-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                     <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                                         Generated Test Code
                                     </h3>
-                                    <button
-                                        onClick={handleCopy}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
-                                    >
-                                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                                        {copied ? "Copied!" : "Copy Code"}
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={handleDownload}
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                                        >
+                                            <Download className="w-3.5 h-3.5" />
+                                            {data.suggested_filename || "Download"}
+                                        </button>
+                                        <button
+                                            onClick={handleCopy}
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                                        >
+                                            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                            {copied ? "Copied!" : "Copy Code"}
+                                        </button>
+                                    </div>
                                 </div>
                                 <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre">
                                     {data.test_code}
