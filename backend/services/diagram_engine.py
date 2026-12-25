@@ -447,7 +447,16 @@ def _build_eligibility(model: dict[str, Any]) -> list[dict[str, Any]]:
         "flowchart": (has_code, "Ready from parsed statements." if has_code else (model["parse_error"] or "Fix syntax errors to build AST flowchart.")),
         "cfg": (has_code, "Basic blocks and branches mapped." if has_code else (model["parse_error"] or "Fix syntax errors to build CFG.")),
         "loop_map": (has_code and has_loops, f"{len(model['loops'])} loop(s) detected." if has_loops else "No loops (for/while) detected in this snippet."),
-        "call_graph": (has_code and (has_funcs or has_calls), f"{len(model['functions'])} function(s) found." if (has_funcs or has_calls) else "No function definitions or calls detected."),
+        "call_graph": (
+            has_code and (has_funcs or has_calls),
+            f"{len(model['functions'])} function(s) found."
+            if has_funcs
+            else (
+                f"{len(model['top_calls'])} top-level call(s) found."
+                if has_calls
+                else "No function definitions or calls detected."
+            ),
+        ),
         "uml_class": (has_code and has_classes, f"{len(model['classes'])} class(es) detected." if has_classes else "No classes or structs detected — procedural snippet."),
         "sequence": (has_code and has_calls, "Call interactions detected." if has_calls else "No callable interactions detected."),
         "dfd": (has_code and (has_funcs or bool(model["io_sources"]) or bool(model["io_sinks"]) or bool(model["data_stores"])), "Inputs, transforms, and outputs detected." if has_code else "Fix syntax errors first."),

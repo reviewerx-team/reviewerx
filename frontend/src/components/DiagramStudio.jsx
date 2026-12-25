@@ -44,6 +44,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
   const [aiTriggerKey, setAiTriggerKey] = useState(0);
   const [fetchedKey, setFetchedKey] = useState("");
   const [svgMarkup, setSvgMarkup] = useState("");
+  const [renderedSrc, setRenderedSrc] = useState("");
   const [renderError, setRenderError] = useState("");
   const [showRaw, setShowRaw] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -91,6 +92,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
     if (!src) {
       const id = setTimeout(() => {
         setSvgMarkup("");
+        setRenderedSrc("");
         setRenderError("");
       }, 0);
       return () => clearTimeout(id);
@@ -104,11 +106,13 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
       .then(({ svg }) => {
         if (cancelled) return;
         setSvgMarkup(svg);
+        setRenderedSrc(src);
         setRenderError("");
       })
       .catch((err) => {
         if (cancelled) return;
         setSvgMarkup("");
+        setRenderedSrc(src);
         setRenderError(String(err?.message || "Could not render Mermaid diagram."));
       });
 
@@ -116,6 +120,9 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
       cancelled = true;
     };
   }, [data?.mermaid_code]);
+
+  const renderingSvg = Boolean(data?.mermaid_code) && renderedSrc !== data.mermaid_code;
+  const isBusy = loading || renderingSvg;
 
   const eligibility = data?.eligibility || [];
   const astViews = eligibility.filter((d) => d.mode === "ast");
@@ -426,7 +433,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
             )}
 
             <div
-              className="relative h-[420px] overflow-hidden bg-[#0b1120] select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+              className="relative h-[480px] overflow-hidden bg-[#0b1120] select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
               onMouseDown={(e) => {
                 dragRef.current = {
                   active: true,
@@ -450,14 +457,14 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                 dragRef.current.active = false;
               }}
             >
-              {loading && (
+              {isBusy && (
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Analyzing code structure &amp; rendering diagram...</span>
                 </div>
               )}
 
-              {!loading && renderError && (
+              {!isBusy && renderError && (
                 <div className="p-4 max-w-md text-center space-y-2 text-xs text-amber-200">
                   <p>{renderError}</p>
                   <button
@@ -469,18 +476,18 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                 </div>
               )}
 
-              {!loading && !renderError && svgMarkup && (
+              {!isBusy && !renderError && svgMarkup && (
                 <div
                   style={{
                     transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                     transformOrigin: "center center",
                   }}
-                  className="p-6 max-w-none"
+                  className="rx-mermaid-stage p-4 w-full h-full flex items-center justify-center"
                   dangerouslySetInnerHTML={{ __html: svgMarkup }}
                 />
               )}
 
-              {!loading && !renderError && !svgMarkup && (
+              {!isBusy && !renderError && !svgMarkup && (
                 <p className="text-xs text-slate-500">
                   No diagram available for the current selection.
                 </p>
