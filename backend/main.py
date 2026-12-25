@@ -9,6 +9,7 @@ from database import check_db_connection, get_review_history, save_review_to_db
 from schemas import (
     AskRequest,
     CodeRequest,
+    DiagramRequest,
     ReviewRequest,
     ReviewResponse,
     TestGenRequest,
@@ -18,6 +19,7 @@ from schemas import (
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
 from services.auth import get_optional_user_id
+from services.diagram_engine import generate_diagrams
 from services.llm_provider import get_provider_status, is_gemini_configured, is_ollama_configured
 from services.quality_analyzer import analyze_quality
 from services.test_generator import generate_unit_tests
@@ -164,6 +166,17 @@ def list_history(
 @app.post("/api/generate-tests")
 def create_unit_tests(request: TestGenRequest):
     return generate_unit_tests(request.language, request.code, provider=request.provider)
+
+
+@app.post("/api/diagrams")
+def create_diagrams(request: DiagramRequest):
+    return generate_diagrams(
+        language=request.language,
+        code=request.code,
+        diagram_type=request.diagram_type,
+        use_ai=request.use_ai,
+        provider=request.provider,
+    )
 
 
 @app.post("/api/ask")

@@ -89,6 +89,28 @@ export async function generateUnitTests(language, code, provider = undefined) {
     if (!res.ok) throw new Error(`Test generation failed (${res.status})`);
     return res.json();
 }
+export async function fetchDiagrams(
+    language,
+    code,
+    diagramType = null,
+    useAi = false,
+    provider = undefined
+) {
+    const body = { language, code, use_ai: useAi };
+    if (diagramType) body.diagram_type = diagramType;
+    if (provider) body.provider = provider;
+    const res = await fetch(`${API_BASE}/api/diagrams`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Diagram generation failed (${res.status})`);
+    }
+    return res.json();
+}
+
 export async function askReviewerX(
     language,
     code,

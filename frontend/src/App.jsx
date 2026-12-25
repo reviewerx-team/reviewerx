@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Code2,
   ShieldCheck,
@@ -28,11 +28,12 @@ import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
 import QualityView from "./components/QualityView";
 import HistoryView from "./components/HistoryView";
-import DiagramStudio from "./components/DiagramStudio";
 import RepoAnalyzerView from "./components/RepoAnalyzerView";
 import AuthModal from "./components/AuthModal";
 import UnitTestsModal from "./components/UnitTestsModal";
 import BugChat from "./components/BugChat";
+
+const DiagramStudio = lazy(() => import("./components/DiagramStudio"));
 
 const SAMPLE_SNIPPETS = {
   python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
@@ -553,7 +554,29 @@ export default function App() {
           />
         )}
 
-        {activeTab === "diagrams" && <DiagramStudio language={language} code={code} />}
+        {activeTab === "diagrams" && (
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/80 text-center text-xs text-slate-400">
+                Loading Visual Diagram Studio...
+              </div>
+            }
+          >
+            <DiagramStudio
+              language={language}
+              code={code}
+              provider={activeProvider}
+              onLoadLoopDemo={(demoCode) => {
+                setLanguage("python");
+                setCode(demoCode);
+                setFileName("loop_demo.py");
+                setResult(null);
+                setVerifyResult(null);
+                setUndoSnapshot(null);
+              }}
+            />
+          </Suspense>
+        )}
 
         {activeTab === "repo" && <RepoAnalyzerView />}
 

@@ -5,11 +5,29 @@ Language = Literal["python", "javascript", "java", "cpp"]
 Severity = Literal["error", "warning", "info"]
 ExplainMode = Literal["beginner", "developer"]
 LLMProvider = Literal["gemini", "ollama"]
+DiagramType = Literal[
+    "flowchart",
+    "cfg",
+    "loop_map",
+    "call_graph",
+    "uml_class",
+    "sequence",
+    "dfd",
+    "activity",
+    "er",
+    "architecture",
+]
 
 
 class CodeRequest(BaseModel):
     language: Language
     code: str = Field(..., min_length=1, max_length=50000)
+
+
+class DiagramRequest(CodeRequest):
+    diagram_type: Optional[DiagramType] = None
+    use_ai: bool = False
+    provider: Optional[LLMProvider] = None
 
 
 class TestGenRequest(CodeRequest):
