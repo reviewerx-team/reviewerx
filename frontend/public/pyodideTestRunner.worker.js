@@ -59,7 +59,7 @@ def _run_reviewerx_tests(source_code, test_code, max_stdout=4000):
     # Drop imports pointing to placeholder module names (solution/snippet/main) so tests use the live editor code
     cleaned_test_lines = []
     for ln in test_code.splitlines():
-        if re.match(r"^\\s*(?:from\\s+(?:solution|snippet|module|code|app|your_module)\\s+import|import\\s+(?:solution|snippet|module|code|app|your_module)\\b)", ln):
+        if re.match(r"^\\s*(?:from\\s+(?:solution|snippet|module|source|code|app|your_module|target|main)\\s+import|import\\s+(?:solution|snippet|module|source|code|app|your_module|target|main)\\b)", ln):
             continue
         cleaned_test_lines.append(ln)
     cleaned_test = "\\n".join(cleaned_test_lines)
