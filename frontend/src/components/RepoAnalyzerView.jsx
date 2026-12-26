@@ -11,6 +11,7 @@ import {
   Package,
 } from "lucide-react";
 import { analyzeRepoGitHub, analyzeRepoZip } from "../api/client";
+import LoadingState from "./LoadingState";
 
 let depMermaidReady = null;
 async function getDepMermaid() {
@@ -123,11 +124,11 @@ function buildSampleZipBlob() {
 }
 
 function gradeColor(grade) {
-  if (grade === "A") return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
-  if (grade === "B") return "bg-blue-500/20 text-blue-300 border-blue-500/30";
-  if (grade === "C") return "bg-amber-500/20 text-amber-300 border-amber-500/30";
-  if (grade === "D") return "bg-orange-500/20 text-orange-300 border-orange-500/30";
-  return "bg-red-500/20 text-red-300 border-red-500/30";
+  if (grade === "A") return "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
+  if (grade === "B") return "bg-blue-500/15 text-blue-300 border-blue-500/35";
+  if (grade === "C") return "bg-amber-500/15 text-amber-300 border-amber-500/35";
+  if (grade === "D") return "bg-orange-500/15 text-orange-300 border-orange-500/35";
+  return "bg-rose-500/15 text-rose-300 border-rose-500/35";
 }
 
 export default function RepoAnalyzerView({ onOpenFile }) {
@@ -218,20 +219,20 @@ export default function RepoAnalyzerView({ onOpenFile }) {
             setDragging(false);
             runZip(e.dataTransfer?.files?.[0]);
           }}
-          className={`p-5 rounded-xl border-2 border-dashed transition space-y-3 ${
+          className={`p-5 rounded-2xl border-2 border-dashed transition space-y-3 rx-panel ${
             dragging
-              ? "border-blue-400 bg-blue-950/30"
-              : "border-slate-700 bg-slate-900/90"
+              ? "!border-cyan-400 bg-cyan-950/25 shadow-[0_0_24px_-10px_rgba(34,211,238,0.55)]"
+              : "!border-slate-700/80 hover:!border-cyan-500/40"
           }`}
         >
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <Upload className="w-4 h-4 text-blue-400" />
+          <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
+            <Upload className="w-4 h-4 text-cyan-400" />
             <span>Upload Project Archive (.zip)</span>
           </div>
           <p className="text-xs text-slate-400">
             Processed safely in memory (≤50 files, ≤5 MB uncompressed). Blocks zip-slip paths,
-            symlinks, binaries, and skips <span className="font-mono">node_modules</span>/
-            <span className="font-mono">venv</span>/<span className="font-mono">.git</span>.
+            symlinks, binaries, and skips <span className="font-mono text-slate-300">node_modules</span>/
+            <span className="font-mono text-slate-300">venv</span>/<span className="font-mono text-slate-300">.git</span>.
           </p>
           <input
             ref={fileRef}
@@ -247,14 +248,14 @@ export default function RepoAnalyzerView({ onOpenFile }) {
             <button
               onClick={() => fileRef.current?.click()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl rx-btn-primary disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" /> Choose .zip File
             </button>
             <button
               onClick={() => runZip(buildSampleZipBlob())}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-950/30 hover:bg-amber-950/60 disabled:opacity-50 text-amber-200 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-950/30 hover:bg-amber-950/60 disabled:opacity-50 text-amber-200 text-xs font-medium cursor-pointer transition"
             >
               <Package className="w-3.5 h-3.5" /> Try Sample Project (Circular Import)
             </button>
@@ -263,9 +264,9 @@ export default function RepoAnalyzerView({ onOpenFile }) {
 
         <form
           onSubmit={handleGitHubSubmit}
-          className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-3"
+          className="p-5 rounded-2xl rx-panel space-y-3"
         >
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+          <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
             <GitBranch className="w-4 h-4 text-indigo-400" />
             <span>Analyze Public GitHub Repo or PR</span>
           </div>
@@ -277,12 +278,12 @@ export default function RepoAnalyzerView({ onOpenFile }) {
             value={githubUrl}
             onChange={(e) => setGithubUrl(e.target.value)}
             placeholder="https://github.com/owner/repo or .../pull/123"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+            className="w-full rounded-xl rx-input px-3.5 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-500"
           />
           <button
             type="submit"
             disabled={loading || !githubUrl.trim()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:brightness-110 disabled:opacity-50 text-white text-xs font-medium cursor-pointer transition shadow-lg shadow-indigo-950/40"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderGit2 className="w-3.5 h-3.5" />}
             {loading ? "Analyzing Project..." : "Analyze GitHub URL"}
@@ -291,60 +292,59 @@ export default function RepoAnalyzerView({ onOpenFile }) {
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg border border-red-500/40 bg-red-950/40 text-xs text-red-200">
+        <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/35 text-xs text-rose-200 rx-fade-up">
           {error}
         </div>
       )}
 
       {loading && (
-        <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/60 flex items-center justify-center gap-2 text-xs text-slate-400">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span>Running multi-file static analysis, import graph &amp; DFS cycle detection...</span>
+        <div className="rx-panel rounded-2xl min-h-[280px] flex items-center justify-center">
+          <LoadingState variant="repo" />
         </div>
       )}
 
       {report && !loading && (
         <>
           {report.truncated && (
-            <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/30 text-xs text-amber-200">
+            <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-950/30 text-xs text-amber-200">
               Partial scan: {report.truncated_reason || "Reached safety limit."}
             </div>
           )}
 
           {/* KPI Summary Row */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-              <div className="text-xs text-slate-400">Files Analyzed</div>
-              <div className="text-2xl font-bold text-slate-100 mt-1">
+            <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-1">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Files Analyzed</div>
+              <div className="font-display text-2xl font-bold text-slate-100 mt-1">
                 {report.file_count}
-                <span className="text-xs font-normal text-slate-500 ml-1.5">
+                <span className="text-xs font-mono font-normal text-slate-500 ml-1.5">
                   ({report.skipped_count} skipped)
                 </span>
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-              <div className="text-xs text-slate-400">Errors / Warnings</div>
-              <div className="text-2xl font-bold mt-1">
-                <span className="text-red-400">{report.total_errors}</span>
+            <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Errors / Warnings</div>
+              <div className="font-display text-2xl font-bold mt-1">
+                <span className="text-rose-400">{report.total_errors}</span>
                 <span className="text-slate-600 mx-1">/</span>
                 <span className="text-amber-400">{report.total_warnings}</span>
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-              <div className="text-xs text-slate-400">Circular Imports</div>
+            <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-3">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Circular Imports</div>
               <div
-                className={`text-2xl font-bold mt-1 ${
-                  report.circular_imports.length > 0 ? "text-red-400" : "text-emerald-400"
+                className={`font-display text-2xl font-bold mt-1 ${
+                  report.circular_imports.length > 0 ? "text-rose-400" : "text-emerald-400"
                 }`}
               >
                 {report.circular_imports.length}
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-              <div className="text-xs text-slate-400">Composite Grade</div>
+            <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-4">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Composite Grade</div>
               <div className="flex items-center gap-2 mt-1">
                 <span
-                  className={`text-xl font-bold px-2.5 py-0.5 rounded border ${gradeColor(
+                  className={`font-display text-xl font-bold px-2.5 py-0.5 rounded-lg border ${gradeColor(
                     report.composite_grade.grade
                   )}`}
                 >
@@ -359,13 +359,13 @@ export default function RepoAnalyzerView({ onOpenFile }) {
 
           {/* Circular Import Alerts */}
           {report.circular_imports.length > 0 && (
-            <div className="p-4 rounded-xl border border-red-500/40 bg-red-950/30 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-red-300">
+            <div className="p-4 rounded-2xl border border-rose-500/40 bg-rose-950/30 space-y-1.5 rx-fade-up">
+              <div className="flex items-center gap-2 font-display text-sm font-semibold text-rose-300">
                 <AlertTriangle className="w-4 h-4" />
                 <span>Circular Import Cycle(s) Detected</span>
               </div>
               {report.circular_imports.map((cyc, idx) => (
-                <div key={idx} className="text-xs font-mono text-red-100">
+                <div key={idx} className="text-xs font-mono text-rose-100">
                   {cyc.join(" → ")}
                 </div>
               ))}
@@ -373,24 +373,24 @@ export default function RepoAnalyzerView({ onOpenFile }) {
           )}
 
           {/* Module Dependency Schematic */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-                <Network className="w-4 h-4 text-blue-400" />
+          <div className="rounded-2xl rx-panel overflow-hidden rx-fade-up">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/80 bg-[#080d1a]/70">
+              <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
+                <Network className="w-4 h-4 text-cyan-400" />
                 <span>Module Dependency Schematic — {report.name}</span>
               </div>
               <button
                 onClick={handleExportSvg}
                 disabled={!depSvg}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 disabled:opacity-40 text-slate-200 text-xs cursor-pointer transition"
               >
                 <Download className="w-3.5 h-3.5" /> Export SVG
               </button>
             </div>
-            <div className="p-4 bg-[#0b1120] min-h-[200px] flex items-center justify-center overflow-x-auto">
+            <div className="p-4 bg-[#09111f] min-h-[200px] flex items-center justify-center overflow-x-auto">
               {depSvg ? (
                 <div
-                  className="rx-mermaid-stage w-full flex justify-center"
+                  className="rx-mermaid-stage rx-fade-up w-full flex justify-center"
                   dangerouslySetInnerHTML={{ __html: depSvg }}
                 />
               ) : (
@@ -400,13 +400,13 @@ export default function RepoAnalyzerView({ onOpenFile }) {
           </div>
 
           {/* Per-File Findings Table */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-800 text-sm font-semibold text-slate-200">
+          <div className="rounded-2xl rx-panel overflow-hidden rx-fade-up">
+            <div className="px-4 py-3 border-b border-slate-800/80 bg-[#080d1a]/70 font-display text-sm font-semibold text-slate-100">
               Per-File Analysis ({report.file_count} files)
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
-                <thead className="bg-slate-950/60 text-slate-400 text-left">
+                <thead className="bg-[#09111f] font-mono text-[10px] uppercase tracking-wider text-slate-400 text-left">
                   <tr>
                     <th className="py-2.5 px-4 font-medium">File</th>
                     <th className="py-2.5 px-3 font-medium">Lang</th>
@@ -418,17 +418,17 @@ export default function RepoAnalyzerView({ onOpenFile }) {
                     <th className="py-2.5 px-4 font-medium text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-800/60">
                   {report.files.map((f) => (
-                    <tr key={f.path} className="hover:bg-slate-800/30">
+                    <tr key={f.path} className="hover:bg-cyan-500/[0.04] transition-colors">
                       <td className="py-2.5 px-4 font-mono text-slate-200">{f.path}</td>
-                      <td className="py-2.5 px-3 uppercase text-slate-400">{f.language}</td>
-                      <td className="py-2.5 px-3 font-mono text-red-300">{f.error_count}</td>
+                      <td className="py-2.5 px-3 font-mono uppercase text-slate-400">{f.language}</td>
+                      <td className="py-2.5 px-3 font-mono text-rose-300">{f.error_count}</td>
                       <td className="py-2.5 px-3 font-mono text-amber-300">{f.warning_count}</td>
                       <td className="py-2.5 px-3 font-mono text-indigo-300">{f.smell_count}</td>
-                      <td className="py-2.5 px-3 font-mono text-rose-300">{f.taint_count}</td>
+                      <td className="py-2.5 px-3 font-mono text-cyan-300">{f.taint_count}</td>
                       <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded border font-bold ${gradeColor(f.grade)}`}>
+                        <span className={`px-2 py-0.5 rounded-md border font-mono font-bold ${gradeColor(f.grade)}`}>
                           {f.grade} ({f.score})
                         </span>
                       </td>
@@ -436,7 +436,7 @@ export default function RepoAnalyzerView({ onOpenFile }) {
                         <button
                           onClick={() => f.content != null && onOpenFile?.(f.language, f.content, f.path, f.findings)}
                           disabled={f.content == null}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600/20 hover:bg-blue-600/30 disabled:opacity-40 text-blue-200 border border-blue-500/30 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 disabled:opacity-40 text-blue-200 border border-blue-500/35 cursor-pointer transition"
                         >
                           Open <ArrowUpRight className="w-3 h-3" />
                         </button>

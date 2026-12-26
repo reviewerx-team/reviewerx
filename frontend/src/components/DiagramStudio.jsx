@@ -11,11 +11,11 @@ import {
   Copy,
   Check,
   Sparkles,
-  Loader2,
   RefreshCw,
 } from "lucide-react";
 import { fetchDiagrams } from "../api/client";
 import LoopTracerPanel from "./LoopTracerPanel";
+import LoadingState from "./LoadingState";
 
 let mermaidReady = null;
 async function getMermaid() {
@@ -201,12 +201,12 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
     <div className="space-y-4">
       {/* Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
+        <div className="inline-flex rounded-xl border border-slate-800/90 bg-[#080d1a] p-1 text-xs">
           <button
             onClick={() => setSubTab("diagrams")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-medium transition cursor-pointer ${
               subTab === "diagrams"
-                ? "bg-blue-600 text-white"
+                ? "rx-btn-primary text-white"
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -214,9 +214,9 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
           </button>
           <button
             onClick={() => setSubTab("tracer")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-medium transition cursor-pointer ${
               subTab === "tracer"
-                ? "bg-blue-600 text-white"
+                ? "rx-btn-primary text-white"
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -226,7 +226,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
 
         {subTab === "diagrams" && data && (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="px-2 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+            <span className="px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 font-mono">
               {language.toUpperCase()} · {data.analysis_basis === "python-ast" ? "Python AST" : "Heuristic Parser"}
             </span>
             <button
@@ -234,7 +234,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                 setAiTriggerKey(0);
                 setReloadKey((k) => k + 1);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-slate-700/80 bg-[#0f172a] hover:bg-slate-800 hover:border-cyan-500/40 text-slate-200 cursor-pointer transition"
             >
               <RefreshCw className="w-3 h-3" /> Refresh
             </button>
@@ -251,21 +251,21 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
       ) : (
         <>
           {error && (
-            <div className="p-3 rounded-lg border border-red-500/40 bg-red-950/40 text-xs text-red-200">
+            <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/35 text-xs text-rose-200 rx-fade-up">
               {error}
             </div>
           )}
 
           {data && !data.parse_ok && (
-            <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/30 text-xs text-amber-100">
+            <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-950/30 text-xs text-amber-100 rx-fade-up">
               Syntax error prevents AST diagram generation: <span className="font-mono">{data.parse_error}</span>
             </div>
           )}
 
           {/* Smart 10-Diagram Selector */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90 space-y-2.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            <div className="p-4 rounded-2xl rx-panel space-y-2.5">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
                 5 Deterministic AST Views
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -277,21 +277,21 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                       onClick={() => item.eligible && selectDiagram(item.id)}
                       disabled={!item.eligible}
                       title={item.reason}
-                      className={`text-left p-2.5 rounded-lg border text-xs transition ${
+                      className={`text-left p-2.5 rounded-xl border text-xs transition ${
                         isActive
-                          ? "border-blue-500 bg-blue-600/20 text-blue-100 cursor-pointer"
+                          ? "border-cyan-400/70 bg-cyan-500/12 text-cyan-100 shadow-[0_0_20px_-8px_rgba(34,211,238,0.6)] cursor-pointer"
                           : item.eligible
-                            ? "border-slate-800 bg-slate-950/70 hover:border-slate-600 text-slate-200 cursor-pointer"
-                            : "border-slate-800/60 bg-slate-950/30 text-slate-500 cursor-not-allowed"
+                            ? "border-slate-800/90 bg-[#09111f] hover:border-cyan-500/40 text-slate-200 cursor-pointer"
+                            : "border-slate-800/50 bg-[#09111f]/40 text-slate-500 cursor-not-allowed"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 font-medium">
                         <span className="truncate">{item.label}</span>
                         <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full border shrink-0 ${
                             item.eligible
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : "bg-slate-800 text-slate-500"
+                              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                              : "bg-slate-800/80 border-slate-700/60 text-slate-500"
                           }`}
                         >
                           {item.eligible ? "Ready" : "N/A"}
@@ -304,8 +304,8 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
               </div>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90 space-y-2.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
+            <div className="p-4 rounded-2xl rx-panel space-y-2.5">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-indigo-400">
                 5 Hybrid Grounded Views
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -317,21 +317,21 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                       onClick={() => item.eligible && selectDiagram(item.id)}
                       disabled={!item.eligible}
                       title={item.reason}
-                      className={`text-left p-2.5 rounded-lg border text-xs transition ${
+                      className={`text-left p-2.5 rounded-xl border text-xs transition ${
                         isActive
-                          ? "border-indigo-500 bg-indigo-600/20 text-indigo-100 cursor-pointer"
+                          ? "border-indigo-400/70 bg-indigo-500/15 text-indigo-100 shadow-[0_0_20px_-8px_rgba(79,70,229,0.65)] cursor-pointer"
                           : item.eligible
-                            ? "border-slate-800 bg-slate-950/70 hover:border-slate-600 text-slate-200 cursor-pointer"
-                            : "border-slate-800/60 bg-slate-950/30 text-slate-500 cursor-not-allowed"
+                            ? "border-slate-800/90 bg-[#09111f] hover:border-indigo-400/40 text-slate-200 cursor-pointer"
+                            : "border-slate-800/50 bg-[#09111f]/40 text-slate-500 cursor-not-allowed"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 font-medium">
                         <span className="truncate">{item.label}</span>
                         <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full border shrink-0 ${
                             item.eligible
-                              ? "bg-indigo-500/20 text-indigo-300"
-                              : "bg-slate-800 text-slate-500"
+                              ? "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
+                              : "bg-slate-800/80 border-slate-700/60 text-slate-500"
                           }`}
                         >
                           {item.eligible ? "Ready" : "N/A"}
@@ -346,12 +346,12 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
           </div>
 
           {/* Diagram Viewer */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-900">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+          <div className="rounded-2xl rx-panel overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800/80 bg-[#080d1a]/70">
+              <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
                 <span>{activeMeta?.label || "Diagram Preview"}</span>
                 {data?.ai_enhanced && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                     AI Refined ({data.ai_model})
                   </span>
                 )}
@@ -362,7 +362,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                   <button
                     onClick={() => setAiTriggerKey((k) => k + 1)}
                     disabled={loading}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-medium cursor-pointer disabled:opacity-50 transition"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> Enhance with AI
                   </button>
@@ -370,7 +370,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                 <button
                   onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.15).toFixed(2))))}
                   title="Zoom out"
-                  className="p-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 cursor-pointer transition"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
@@ -380,34 +380,34 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                 <button
                   onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
                   title="Zoom in"
-                  className="p-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 cursor-pointer transition"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}
                   title="Reset view"
-                  className="p-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 cursor-pointer transition"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => setShowRaw((s) => !s)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 text-xs cursor-pointer transition"
                 >
                   <Code className="w-3.5 h-3.5" /> {showRaw ? "Hide Code" : "Mermaid"}
                 </button>
                 <button
                   onClick={handleExportSvg}
                   disabled={!svgMarkup}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 disabled:opacity-40 text-slate-200 text-xs cursor-pointer transition"
                 >
                   <Download className="w-3.5 h-3.5" /> SVG
                 </button>
                 <button
                   onClick={handleExportPng}
                   disabled={!svgMarkup}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 disabled:opacity-40 text-blue-200 text-xs cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 disabled:opacity-40 text-blue-200 text-xs cursor-pointer transition"
                 >
                   <ImageIcon className="w-3.5 h-3.5" /> PNG
                 </button>
@@ -415,12 +415,12 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
             </div>
 
             {showRaw && data?.mermaid_code && (
-              <div className="p-3 border-b border-slate-800 bg-slate-950 space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <div className="p-3.5 border-b border-slate-800/80 bg-[#050811] space-y-2 rx-fade-up">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                   <span>Generated Mermaid Source</span>
                   <button
                     onClick={handleCopyMermaid}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 cursor-pointer transition"
                   >
                     {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                     {copied ? "Copied" : "Copy"}
@@ -433,7 +433,11 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
             )}
 
             <div
-              className="relative h-[480px] overflow-hidden bg-[#0b1120] select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+              className="relative h-[480px] overflow-hidden bg-[#09111f] select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+              style={{
+                backgroundImage: "radial-gradient(rgba(148,163,184,0.1) 1px, transparent 1px)",
+                backgroundSize: "20px 20px",
+              }}
               onMouseDown={(e) => {
                 dragRef.current = {
                   active: true,
@@ -457,19 +461,14 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                 dragRef.current.active = false;
               }}
             >
-              {isBusy && (
-                <div className="flex items-center gap-2 text-xs text-slate-400">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Analyzing code structure &amp; rendering diagram...</span>
-                </div>
-              )}
+              {isBusy && <LoadingState variant="diagrams" />}
 
               {!isBusy && renderError && (
                 <div className="p-4 max-w-md text-center space-y-2 text-xs text-amber-200">
                   <p>{renderError}</p>
                   <button
                     onClick={() => setShowRaw(true)}
-                    className="px-3 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#0f172a] border border-slate-700 text-slate-200 cursor-pointer"
                   >
                     Inspect Raw Mermaid Code
                   </button>
@@ -482,7 +481,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
                     transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                     transformOrigin: "center center",
                   }}
-                  className="rx-mermaid-stage p-4 w-full h-full flex items-center justify-center"
+                  className="rx-mermaid-stage rx-fade-up p-4 w-full h-full flex items-center justify-center"
                   dangerouslySetInnerHTML={{ __html: svgMarkup }}
                 />
               )}

@@ -9,6 +9,7 @@ import {
     TrendingUp,
 } from "lucide-react";
 import { fetchHistory } from "../api/client";
+import LoadingState from "./LoadingState";
 
 export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
     const [history, setHistory] = useState(null);
@@ -49,15 +50,17 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
 
     if (!user) {
         return (
-            <div className="p-8 rounded-xl border border-slate-800 bg-slate-900/80 text-center max-w-md mx-auto mt-10 space-y-3">
-                <Lock className="w-8 h-8 text-blue-400 mx-auto" />
-                <h2 className="text-lg font-semibold text-slate-100">Private Review History</h2>
+            <div className="p-8 rounded-2xl rx-panel text-center max-w-md mx-auto mt-10 space-y-4 rx-fade-up">
+                <div className="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6 text-cyan-400" />
+                </div>
+                <h2 className="font-display text-lg font-bold text-slate-100">Private Review History</h2>
                 <p className="text-sm text-slate-400">
                     Sign in to save your code reviews privately to your own account and track your debugging progress over time.
                 </p>
                 <button
                     onClick={onOpenAuth}
-                    className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition cursor-pointer"
+                    className="px-4 py-2 rounded-xl rx-btn-primary text-white text-sm font-medium cursor-pointer"
                 >
                     Sign In / Create Account
                 </button>
@@ -76,20 +79,20 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
 
     return (
         <div className="space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                     <Database className="w-4 h-4 text-emerald-400" />
                     <span>
-                        Private history for <strong className="text-slate-200">{user.email}</strong>
+                        Private history for <strong className="text-slate-100">{user.email}</strong>
                     </span>
                 </div>
                 <button
                     onClick={load}
                     disabled={loading}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700/80 bg-[#0f172a] hover:bg-slate-800 hover:border-cyan-500/40 text-slate-200 text-xs font-medium transition cursor-pointer disabled:opacity-50"
                 >
                     {loading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
                     ) : (
                         <RefreshCw className="w-3.5 h-3.5" />
                     )}
@@ -98,8 +101,14 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
             </div>
 
             {error && (
-                <div className="p-3 rounded-lg border border-red-500/40 bg-red-950/40 text-red-200 text-sm">
+                <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/35 text-rose-200 text-sm rx-fade-up">
                     {error}
+                </div>
+            )}
+
+            {loading && !history && (
+                <div className="rx-panel rounded-2xl min-h-[280px] flex items-center justify-center">
+                    <LoadingState variant="history" />
                 </div>
             )}
 
@@ -107,35 +116,35 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                 <>
                     {/* Summary KPI Row */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Your Reviews</div>
-                            <div className="text-2xl font-bold text-slate-100 mt-1">
+                        <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-1">
+                            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Your Reviews</div>
+                            <div className="font-display text-2xl font-bold text-slate-100 mt-1">
                                 {history.stats.total_reviews}
                             </div>
                         </div>
-                        <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Errors Caught</div>
-                            <div className="text-2xl font-bold text-red-400 mt-1">
+                        <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-2">
+                            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Errors Caught</div>
+                            <div className="font-display text-2xl font-bold text-rose-400 mt-1">
                                 {history.stats.total_errors}
                             </div>
                         </div>
-                        <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Warnings Caught</div>
-                            <div className="text-2xl font-bold text-amber-400 mt-1">
+                        <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-3">
+                            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Warnings Caught</div>
+                            <div className="font-display text-2xl font-bold text-amber-400 mt-1">
                                 {history.stats.total_warnings}
                             </div>
                         </div>
-                        <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/90">
-                            <div className="text-xs text-slate-400">Most Reviewed</div>
-                            <div className="text-2xl font-bold text-blue-400 mt-1 uppercase">{topLang}</div>
+                        <div className="p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up rx-stagger-4">
+                            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Most Reviewed</div>
+                            <div className="font-display text-2xl font-bold text-cyan-400 mt-1 uppercase">{topLang}</div>
                         </div>
                     </div>
 
                     {/* Mistake Analytics Charts */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         {/* Top Recurring Mistakes */}
-                        <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-3">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                        <div className="p-5 rounded-2xl rx-panel space-y-3 rx-fade-up">
+                            <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
                                 <BarChart3 className="w-4 h-4 text-amber-400" />
                                 <span>Top Recurring Mistakes</span>
                             </div>
@@ -159,9 +168,9 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                                                         {m.count}×
                                                     </span>
                                                 </div>
-                                                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                                                <div className="h-2 rounded-full bg-[#09111f] overflow-hidden border border-slate-800/60">
                                                     <div
-                                                        className={`h-full rounded-full ${m.severity === "error" ? "bg-red-500" : "bg-amber-400"
+                                                        className={`h-full rounded-full transition-all duration-500 ${m.severity === "error" ? "bg-gradient-to-r from-rose-600 to-rose-400" : "bg-gradient-to-r from-amber-500 to-amber-300"
                                                             }`}
                                                         style={{ width: `${pct}%` }}
                                                     />
@@ -174,8 +183,8 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                         </div>
 
                         {/* Quality Score Trend */}
-                        <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/90 space-y-3">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                        <div className="p-5 rounded-2xl rx-panel space-y-3 rx-fade-up">
+                            <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
                                 <TrendingUp className="w-4 h-4 text-emerald-400" />
                                 <span>Quality Score Trend (Recent Reviews)</span>
                             </div>
@@ -197,13 +206,13 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                                                 <span className="text-[10px] font-mono text-slate-300">
                                                     {Math.round(pt.score)}
                                                 </span>
-                                                <div className="w-full max-w-[36px] bg-slate-800 rounded-t-md h-24 flex items-end overflow-hidden">
+                                                <div className="w-full max-w-[36px] bg-[#09111f] border border-slate-800/60 rounded-t-lg h-24 flex items-end overflow-hidden">
                                                     <div
-                                                        className={`w-full rounded-t-md transition-all ${pt.score >= 75
-                                                                ? "bg-emerald-500"
+                                                        className={`w-full rounded-t-md transition-all duration-500 ${pt.score >= 75
+                                                                ? "bg-gradient-to-t from-emerald-600 to-emerald-400"
                                                                 : pt.score >= 50
-                                                                    ? "bg-amber-400"
-                                                                    : "bg-red-500"
+                                                                    ? "bg-gradient-to-t from-amber-500 to-amber-300"
+                                                                    : "bg-gradient-to-t from-rose-600 to-rose-400"
                                                             }`}
                                                         style={{ height: `${barHeight}%` }}
                                                     />
@@ -222,24 +231,26 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                     {/* Recent Reviews List */}
                     <div className="space-y-3">
                         {history.reviews.length === 0 ? (
-                            <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/60 text-sm text-slate-400">
+                            <div className="p-6 rounded-2xl rx-panel text-sm text-slate-400">
                                 No saved reviews under your account yet—run a review in the Code Review tab!
                             </div>
                         ) : (
-                            history.reviews.map((rev) => (
+                            history.reviews.map((rev, idx) => (
                                 <div
                                     key={rev.id}
-                                    className="p-4 rounded-xl border border-slate-800 bg-slate-900/90 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                    className={`p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                                        idx < 4 ? `rx-stagger-${idx + 1}` : ""
+                                    }`}
                                 >
-                                    <div className="space-y-1 min-w-0">
+                                    <div className="space-y-1.5 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                                            <span className="font-bold uppercase px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                                            <span className="font-mono font-bold uppercase px-2 py-0.5 rounded-full border border-blue-500/30 bg-blue-500/15 text-blue-300">
                                                 {rev.language}
                                             </span>
-                                            <span className="text-red-300">{rev.error_count} error(s)</span>
-                                            <span className="text-amber-300">{rev.warn_count} warning(s)</span>
+                                            <span className="font-mono text-rose-300">{rev.error_count} error(s)</span>
+                                            <span className="font-mono text-amber-300">{rev.warn_count} warning(s)</span>
                                             {rev.quality_score != null && (
-                                                <span className="text-emerald-300">Quality: {rev.quality_score}</span>
+                                                <span className="font-mono text-emerald-300">Quality: {rev.quality_score}</span>
                                             )}
                                             {rev.created_at && (
                                                 <span className="text-slate-500">
@@ -254,7 +265,7 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
 
                                     <button
                                         onClick={() => onLoadReview(rev.language, rev.source_code)}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0 cursor-pointer"
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl rx-btn-primary text-white text-xs font-medium shrink-0 cursor-pointer"
                                     >
                                         Open in Editor <ArrowUpRight className="w-3.5 h-3.5" />
                                     </button>

@@ -108,25 +108,25 @@ export default function CodeEditor({
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            className={`relative flex flex-col rounded-xl border bg-slate-900/90 overflow-hidden h-[380px] sm:h-[460px] lg:h-[560px] transition ${dragging ? "border-blue-400 ring-2 ring-blue-500/40" : "border-slate-800"
+            className={`rx-panel relative flex flex-col rounded-2xl overflow-hidden h-[380px] sm:h-[460px] lg:h-[560px] transition ${dragging ? "!border-cyan-400 ring-2 ring-cyan-500/40" : ""
                 }`}
         >
             {dragging && (
-                <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/85 backdrop-blur-xs pointer-events-none">
-                    <div className="text-center space-y-1">
-                        <Upload className="w-8 h-8 text-blue-400 mx-auto" />
-                        <p className="text-sm font-semibold text-blue-200">
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#050811]/90 backdrop-blur-sm pointer-events-none rx-fade-up">
+                    <div className="text-center space-y-2">
+                        <Upload className="w-9 h-9 text-cyan-400 mx-auto" />
+                        <p className="text-sm font-display font-semibold text-cyan-200">
                             Drop .py, .js, .java, or .cpp file to review
                         </p>
                     </div>
                 </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800 bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
                 <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-sm font-semibold text-slate-200">Code Editor</span>
+                    <span className="font-display text-sm font-semibold text-slate-100">Code Editor</span>
                     {fileName && (
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-blue-300 truncate max-w-[120px] sm:max-w-[160px]">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 truncate max-w-[120px] sm:max-w-[160px]">
                             {fileName}
                         </span>
                     )}
@@ -174,7 +174,7 @@ export default function CodeEditor({
                 </div>
             </div>
 
-            <div className="flex-1 min-h-0">
+            <div className="flex-1 min-h-0 bg-[#09111f]">
                 <Editor
                     height="100%"
                     language={language}
@@ -185,24 +185,27 @@ export default function CodeEditor({
                     options={{
                         minimap: { enabled: false },
                         fontSize: 13,
+                        fontFamily: "'JetBrains Mono', ui-monospace, monospace",
                         lineNumbers: "on",
                         scrollBeyondLastLine: false,
                         automaticLayout: true,
                         wordWrap: "on",
-                        padding: { top: 10 },
+                        padding: { top: 12 },
                     }}
                 />
             </div>
 
-            <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t border-slate-800 bg-slate-900">
-                <span className="text-xs text-slate-400 truncate">
+            {loading && <div className="rx-scan-bar h-[2px] w-full bg-slate-800" />}
+
+            <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t border-slate-800/80 bg-[#0b1120]/90">
+                <span className="text-xs font-mono text-slate-400 truncate">
                     {lineCount} lines · {language}
-                    <span className="hidden sm:inline"> · Drag &amp; drop files supported</span>
+                    <span className="hidden sm:inline font-sans"> · Drag &amp; drop supported</span>
                 </span>
                 <button
                     onClick={onReview}
                     disabled={loading || !code.trim()}
-                    className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium transition shrink-0 cursor-pointer"
+                    className="rx-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl disabled:opacity-50 text-white text-xs sm:text-sm font-semibold shrink-0 cursor-pointer"
                 >
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
                     {loading ? "Analyzing..." : "Review Code"}

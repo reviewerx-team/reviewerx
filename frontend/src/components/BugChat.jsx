@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { MessageSquare, Send, Loader2, Sparkles } from "lucide-react";
+import { MessageSquare, Send } from "lucide-react";
 import { askReviewerX } from "../api/client";
+import BrandLogo from "./BrandLogo";
 
 const QUICK_PROMPTS = [
     "Explain the main issue here in simple words",
@@ -44,13 +45,13 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
     }
 
     return (
-        <div className="mt-5 rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-900">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-                    <MessageSquare className="w-4 h-4 text-blue-400" />
+        <div className="rx-panel mt-5 rounded-2xl overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
+                <div className="flex items-center gap-2 text-sm font-display font-semibold text-slate-100">
+                    <MessageSquare className="w-4 h-4 text-cyan-400" />
                     <span>Ask ReviewerX Mentor</span>
-                    <span className="text-[11px] font-normal text-slate-400">
-                        (grounded in your current {language.toUpperCase()} code &amp; findings)
+                    <span className="text-[11px] font-sans font-normal text-slate-400">
+                        (grounded in your {language.toUpperCase()} code &amp; findings)
                     </span>
                 </div>
 
@@ -60,7 +61,7 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
                             key={prompt}
                             onClick={() => sendQuestion(prompt)}
                             disabled={loading || !code.trim()}
-                            className="text-[11px] px-2.5 py-1 rounded-full border border-slate-700 bg-slate-800/80 hover:border-blue-500/60 hover:text-blue-200 text-slate-300 transition cursor-pointer disabled:opacity-40"
+                            className="text-[11px] px-2.5 py-1 rounded-full border border-slate-700/80 bg-[#09111f] hover:border-cyan-500/55 hover:text-cyan-200 text-slate-300 transition cursor-pointer disabled:opacity-40"
                         >
                             {prompt}
                         </button>
@@ -69,25 +70,32 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
             </div>
 
             {messages.length > 0 && (
-                <div className="max-h-60 overflow-y-auto p-4 space-y-2.5 bg-slate-950/50">
+                <div className="max-h-64 overflow-y-auto p-4 space-y-2.5 bg-[#050811]/60">
                     {messages.map((m, idx) => (
                         <div
                             key={idx}
-                            className={`p-3 rounded-lg text-xs leading-relaxed whitespace-pre-wrap ${m.role === "user"
-                                    ? "bg-blue-600/20 border border-blue-500/30 text-blue-100 ml-10"
-                                    : "bg-slate-900 border border-slate-800 text-slate-200 mr-10"
-                                }`}
+                            className={`rx-fade-up p-3 rounded-xl text-xs leading-relaxed whitespace-pre-wrap ${
+                                m.role === "user"
+                                    ? "bg-blue-600/20 border border-blue-500/35 text-blue-100 ml-10"
+                                    : "bg-[#0b1120] border border-slate-800 text-slate-200 mr-10"
+                            }`}
                         >
-                            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider mb-1 text-slate-400">
-                                {m.role === "assistant" && <Sparkles className="w-3 h-3 text-indigo-400" />}
+                            <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider mb-1 text-slate-400">
+                                {m.role === "assistant" && <BrandLogo size={16} variant="bare" />}
                                 <span>{m.role === "user" ? "You" : "ReviewerX Mentor"}</span>
                             </div>
                             {m.text}
                         </div>
                     ))}
                     {loading && (
-                        <div className="flex items-center gap-2 text-xs text-slate-400 px-2">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Thinking...
+                        <div className="flex items-center gap-2.5 text-xs text-slate-400 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 w-fit">
+                            <BrandLogo size={18} variant="bare" animated />
+                            <span>Thinking</span>
+                            <span className="inline-flex items-center gap-1">
+                                <span className="rx-dot w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                                <span className="rx-dot rx-dot-2 w-1.5 h-1.5 rounded-full bg-blue-400" />
+                                <span className="rx-dot rx-dot-3 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                            </span>
                         </div>
                     )}
                 </div>
@@ -98,19 +106,19 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
                     e.preventDefault();
                     sendQuestion(input);
                 }}
-                className="flex items-center gap-2 p-3 border-t border-slate-800 bg-slate-900"
+                className="flex items-center gap-2 p-3 border-t border-slate-800/80 bg-[#0b1120]/90"
             >
                 <input
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder="Ask a follow-up question about your code or any finding..."
-                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                    className="rx-input flex-1 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-500"
                 />
                 <button
                     type="submit"
                     disabled={loading || !input.trim() || !code.trim()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-medium transition cursor-pointer"
+                    className="rx-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                 >
                     <Send className="w-3.5 h-3.5" /> Ask
                 </button>

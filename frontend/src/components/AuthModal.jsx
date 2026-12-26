@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X, Loader2 } from "lucide-react";
 import { supabase } from "../api/supabase";
+import BrandLogo from "./BrandLogo";
 
 export default function AuthModal({ initialMode = "signin", onClose }) {
     // Modes: "signin" | "signup" | "forgot" | "reset"
@@ -62,19 +63,25 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-            <div className="w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-slate-100">{titles[authMode]}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm p-4 rx-backdrop-in">
+            <div className="w-full max-w-sm rounded-2xl rx-panel p-6 space-y-4 rx-modal-in">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <BrandLogo size={36} variant="tile" />
+                        <h2 className="font-display text-lg font-bold text-slate-100 leading-tight">
+                            {titles[authMode]}
+                        </h2>
+                    </div>
                     <button
                         onClick={onClose}
-                        className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                        aria-label="Close dialog"
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 transition cursor-pointer"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-400 leading-relaxed">
                     {authMode === "forgot"
                         ? "Enter your account email and we will send a password reset link."
                         : authMode === "reset"
@@ -85,12 +92,12 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                 </p>
 
                 {error && (
-                    <div className="p-2.5 rounded-lg bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+                    <div className="p-3 rounded-xl bg-rose-950/35 border border-rose-500/40 text-rose-200 text-xs rx-fade-up">
                         {error}
                     </div>
                 )}
                 {info && (
-                    <div className="p-2.5 rounded-lg bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs">
+                    <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/40 text-emerald-200 text-xs rx-fade-up">
                         {info}
                     </div>
                 )}
@@ -98,22 +105,22 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                 <form onSubmit={handleSubmit} className="space-y-3">
                     {authMode !== "reset" && (
                         <div>
-                            <label className="block text-xs text-slate-300 mb-1">Email</label>
+                            <label className="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
                             <input
                                 type="email"
                                 required
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="student@example.com"
-                                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                                placeholder="developer@reviewerx.dev"
+                                className="w-full rounded-xl rx-input px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                             />
                         </div>
                     )}
 
                     {authMode !== "forgot" && (
                         <div>
-                            <div className="flex items-center justify-between mb-1">
-                                <label className="text-xs text-slate-300">
+                            <div className="flex items-center justify-between mb-1.5">
+                                <label className="text-xs font-medium text-slate-300">
                                     {authMode === "reset" ? "New Password" : "Password"}
                                 </label>
                                 {authMode === "signin" && (
@@ -124,7 +131,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                                             setError("");
                                             setInfo("");
                                         }}
-                                        className="text-[11px] text-blue-400 hover:underline cursor-pointer"
+                                        className="text-[11px] text-cyan-400 hover:underline cursor-pointer"
                                     >
                                         Forgot password?
                                     </button>
@@ -137,7 +144,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="At least 6 characters"
-                                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                                className="w-full rounded-xl rx-input px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                             />
                         </div>
                     )}
@@ -145,7 +152,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 text-sm font-medium text-white transition cursor-pointer"
+                        className="w-full flex items-center justify-center gap-2 rounded-xl rx-btn-primary disabled:opacity-50 py-2.5 text-sm font-medium text-white cursor-pointer"
                     >
                         {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                         {authMode === "signin"
@@ -159,7 +166,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                 </form>
 
                 {authMode !== "reset" && (
-                    <div className="text-center text-xs text-slate-400">
+                    <div className="text-center text-xs text-slate-400 pt-1">
                         {authMode === "signin" ? (
                             <>
                                 New to ReviewerX?{" "}
@@ -169,7 +176,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                                         setError("");
                                         setInfo("");
                                     }}
-                                    className="text-blue-400 hover:underline font-medium cursor-pointer"
+                                    className="text-cyan-400 hover:underline font-medium cursor-pointer"
                                 >
                                     Create Account
                                 </button>
@@ -183,7 +190,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                                         setError("");
                                         setInfo("");
                                     }}
-                                    className="text-blue-400 hover:underline font-medium cursor-pointer"
+                                    className="text-cyan-400 hover:underline font-medium cursor-pointer"
                                 >
                                     Back to Sign In
                                 </button>

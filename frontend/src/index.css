@@ -1,11 +1,275 @@
 @import "tailwindcss";
 
-body {
-  margin: 0;
-  background-color: #0b1120;
-  color: #f8fafc;
+@theme {
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-rx-canvas: #050811;
+  --color-rx-sidebar: #080d1a;
+  --color-rx-surface: #0b1120;
+  --color-rx-elevated: #0f172a;
+  --color-rx-card: #101828;
+  --color-rx-editor: #09111f;
+  --color-rx-primary: #2563eb;
+  --color-rx-brand: #60a5fa;
+  --color-rx-cyan: #22d3ee;
+  --color-rx-indigo: #4f46e5;
+  --color-rx-emerald: #10b981;
+  --color-rx-amber: #f59e0b;
+  --color-rx-danger: #f43f5e;
 }
 
+:root {
+  color-scheme: dark;
+  --rx-border: rgba(148, 163, 184, 0.14);
+  --rx-border-strong: rgba(96, 165, 250, 0.34);
+}
+
+html,
+body {
+  margin: 0;
+  background-color: #050811;
+  color: #f8fafc;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle ambient space-navy illumination on main canvas */
+.rx-app-bg {
+  background-color: #050811;
+  background-image:
+    radial-gradient(65rem 38rem at 14% -8%, rgba(37, 99, 235, 0.13), transparent 60%),
+    radial-gradient(50rem 30rem at 92% 4%, rgba(34, 211, 238, 0.08), transparent 58%),
+    radial-gradient(45rem 30rem at 50% 108%, rgba(16, 185, 129, 0.06), transparent 62%);
+}
+
+/* Elevated surfaces & glass cards */
+.rx-panel {
+  background: linear-gradient(180deg, rgba(16, 24, 40, 0.94), rgba(11, 17, 32, 0.96));
+  border: 1px solid var(--rx-border);
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.rx-card-hover {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.rx-card-hover:hover {
+  transform: translateY(-1px);
+  border-color: rgba(34, 211, 238, 0.38);
+  box-shadow: 0 10px 26px -14px rgba(37, 99, 235, 0.35);
+}
+
+/* Buttons */
+.rx-btn-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  box-shadow: 0 8px 22px -10px rgba(37, 99, 235, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 160ms ease, box-shadow 200ms ease, filter 160ms ease;
+}
+
+.rx-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.09);
+  box-shadow: 0 12px 28px -10px rgba(34, 211, 238, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+.rx-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.rx-btn-emerald {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  box-shadow: 0 8px 20px -10px rgba(16, 185, 129, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 200ms ease;
+}
+
+.rx-btn-emerald:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* Input focus glow matching Figma Input Field */
+.rx-input {
+  background-color: #09111f;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.rx-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.24);
+}
+
+/* Sleek dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050811;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Animations */
+@keyframes rx-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rx-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes rx-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rx-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes rx-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+@keyframes rx-wing-left {
+  0%, 100% { transform: translateX(0); opacity: 0.9; }
+  50% { transform: translateX(-2px); opacity: 1; }
+}
+
+@keyframes rx-wing-right {
+  0%, 100% { transform: translateX(0); opacity: 0.9; }
+  50% { transform: translateX(2px); opacity: 1; }
+}
+
+@keyframes rx-core-pulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.85; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+
+@keyframes rx-scan-line {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateX(300%); opacity: 0; }
+}
+
+@keyframes rx-dot-bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+
+.rx-fade-up {
+  animation: rx-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rx-modal-in {
+  animation: rx-modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rx-backdrop-in {
+  animation: rx-backdrop-in 160ms ease both;
+}
+
+.rx-stagger-1 { animation-delay: 20ms; }
+.rx-stagger-2 { animation-delay: 45ms; }
+.rx-stagger-3 { animation-delay: 70ms; }
+.rx-stagger-4 { animation-delay: 95ms; }
+
+.rx-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.42) 25%,
+    rgba(56, 189, 248, 0.12) 50%,
+    rgba(30, 41, 59, 0.42) 75%
+  );
+  background-size: 200% 100%;
+  animation: rx-shimmer 1.6s ease-in-out infinite;
+}
+
+.rx-progress-bar {
+  position: relative;
+  overflow: hidden;
+  background: rgba(30, 41, 59, 0.7);
+}
+
+.rx-progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #2563eb, #22d3ee, #10b981, transparent);
+  animation: rx-progress 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.rx-scan-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.rx-scan-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.75), rgba(16, 185, 129, 0.7), transparent);
+  animation: rx-scan-line 1.6s ease-in-out infinite;
+}
+
+.rx-wing-l {
+  transform-origin: center;
+  animation: rx-wing-left 1.7s ease-in-out infinite;
+}
+
+.rx-wing-r {
+  transform-origin: center;
+  animation: rx-wing-right 1.7s ease-in-out infinite;
+}
+
+.rx-core {
+  transform-origin: 32px 32px;
+  animation: rx-core-pulse 1.5s ease-in-out infinite;
+}
+
+.rx-dot {
+  animation: rx-dot-bounce 1.2s ease-in-out infinite;
+}
+.rx-dot-2 { animation-delay: 0.16s; }
+.rx-dot-3 { animation-delay: 0.32s; }
+
+/* Existing Phase 2 visual studio styles */
 .reviewerx-trace-line {
   background-color: rgba(245, 158, 11, 0.2);
   border-left: 3px solid #f59e0b;
@@ -16,4 +280,20 @@ body {
   max-height: 430px;
   width: auto !important;
   height: auto !important;
+}
+
+/* Accessibility: respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .rx-fade-up,
+  .rx-modal-in,
+  .rx-backdrop-in,
+  .rx-skeleton,
+  .rx-progress-bar::after,
+  .rx-scan-bar::after,
+  .rx-wing-l,
+  .rx-wing-r,
+  .rx-core,
+  .rx-dot {
+    animation: none !important;
+  }
 }

@@ -164,9 +164,13 @@ export function exportPdfReport(result, code, deep = null) {
   <title>ReviewerX Report — ${escapeHtml(result.language.toUpperCase())}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; max-width: 820px; margin: 36px auto; padding: 0 24px; line-height: 1.55; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+    .brand h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .brand h1 .x { color: #2563eb; }
+    .brand .tag { font-size: 11px; color: #059669; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
     h1 { margin: 0 0 4px; font-size: 24px; }
     .sub { color: #475569; font-size: 13px; margin: 0 0 20px; }
-    .summary { border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; padding: 14px 16px; border-radius: 6px; margin-bottom: 18px; background: #f8fafc; }
+    .summary { border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; padding: 14px 16px; border-radius: 8px; margin-bottom: 18px; background: #f8fafc; }
     .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
     .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #ffffff; }
     .card .label { font-size: 11px; color: #64748b; }
@@ -182,12 +186,24 @@ export function exportPdfReport(result, code, deep = null) {
     .box { margin: 6px 0 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
     .ai { background: #eef2ff; border: 1px solid #c7d2fe; }
     .fix { background: #f1f5f9; border: 1px solid #cbd5e1; }
-    pre { background: #0f172a; color: #f8fafc; padding: 14px; border-radius: 8px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
+    pre { background: #09111f; color: #f8fafc; padding: 14px; border-radius: 8px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
     @media print { body { margin: 12px; } }
   </style>
 </head>
 <body>
-  <h1>ReviewerX — Phase-II Code Review Report</h1>
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="3" y="3" width="58" height="58" rx="15" fill="#080D1A" />
+      <path d="M14 17 H24.5 L34.5 32 L24.5 47 H14 L24 32 Z" fill="#2563EB" />
+      <path d="M50 17 H39.5 L29.5 32 L39.5 47 H50 L40 32 Z" fill="#22D3EE" />
+      <path d="M32 23.2 L38.8 32 L32 40.8 L25.2 32 Z" fill="#10B981" />
+      <path d="M32 26.8 L35.8 32 L32 37.2 L28.2 32 Z" fill="#ECFDF5" />
+    </svg>
+    <div>
+      <h1>Reviewer<span class="x">X</span> — Code Review Report</h1>
+      <div class="tag">Ship Verified Code</div>
+    </div>
+  </div>
   <p class="sub">Language: <strong>${escapeHtml(result.language.toUpperCase())}</strong> · Generated: ${escapeHtml(new Date().toLocaleString())}${result.ai_model ? ` · Model: ${escapeHtml(result.ai_model)}` : ""}</p>
 
   <div class="summary">

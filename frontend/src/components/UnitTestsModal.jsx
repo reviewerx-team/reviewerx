@@ -12,6 +12,7 @@ import {
     XCircle,
 } from "lucide-react";
 import { runUnitTestsApi } from "../api/client";
+import LoadingState from "./LoadingState";
 
 const EXEC_TIMEOUT_MS = 5000;
 const LOAD_TIMEOUT_MS = 30000;
@@ -159,20 +160,20 @@ export default function UnitTestsModal({
     const canRun = Boolean(data?.test_code) && (language === "python" || serverTestRunnerEnabled);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm p-4 rx-backdrop-in">
+            <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl rx-panel overflow-hidden rx-modal-in">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-800/80 bg-[#080d1a]/75">
                     <div className="flex flex-wrap items-center gap-2">
                         <FlaskConical className="w-5 h-5 text-emerald-400" />
-                        <h2 className="text-base font-bold text-slate-100">Edge-Case Unit Tests</h2>
+                        <h2 className="font-display text-base font-bold text-slate-100">Edge-Case Unit Tests</h2>
                         {data?.framework && (
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
                                 {data.framework}
                             </span>
                         )}
                         {data && !loading && (
                             <span
-                                className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border ${
+                                className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                                     data.syntax_valid
                                         ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
                                         : "bg-amber-500/15 text-amber-200 border-amber-500/30"
@@ -187,30 +188,29 @@ export default function UnitTestsModal({
                             </span>
                         )}
                     </div>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-200 cursor-pointer">
+                    <button
+                        onClick={onClose}
+                        aria-label="Close modal"
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 transition cursor-pointer"
+                    >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                    {loading && (
-                        <div className="py-12 flex items-center justify-center gap-2 text-slate-400 text-sm">
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Generating &amp; syntax-checking edge-case unit tests...</span>
-                        </div>
-                    )}
+                    {loading && <LoadingState variant="tests" className="py-10" />}
 
                     {error && (
-                        <div className="p-3 rounded-lg bg-red-950/50 border border-red-500/40 text-red-200 text-sm">
+                        <div className="p-3.5 rounded-xl bg-rose-950/35 border border-rose-500/40 text-rose-200 text-sm rx-fade-up">
                             {error}
                         </div>
                     )}
 
                     {data && !loading && (
-                        <>
+                        <div className="space-y-4 rx-fade-up">
                             {data.edge_cases?.length > 0 && (
-                                <div>
-                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                                <div className="p-4 rounded-xl bg-[#09111f] border border-slate-800/90">
+                                    <h3 className="text-[11px] font-mono font-semibold uppercase tracking-wider text-cyan-300 mb-2">
                                         Scenarios Covered
                                     </h3>
                                     <ul className="space-y-1 text-sm text-slate-200 list-disc list-inside">
@@ -222,7 +222,7 @@ export default function UnitTestsModal({
                             )}
 
                             {/* Live Test Execution Toolbar */}
-                            <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
+                            <div className="p-3.5 rounded-xl border border-slate-800/90 bg-[#09111f] flex flex-wrap items-center justify-between gap-2">
                                 <div className="text-xs text-slate-300">
                                     {language === "python"
                                         ? "Runs safely inside your browser (Pyodide WASM · 5s cap)"
@@ -233,7 +233,7 @@ export default function UnitTestsModal({
                                 <button
                                     onClick={handleRunTests}
                                     disabled={running || !canRun}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl rx-btn-emerald disabled:opacity-40 text-white text-xs font-medium cursor-pointer"
                                 >
                                     {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                                     {running ? "Running..." : previousCode ? "Run Before vs. After" : "Run Tests"}
@@ -241,32 +241,30 @@ export default function UnitTestsModal({
                             </div>
 
                             {runStatus && (
-                                <div className="text-xs text-blue-300 flex items-center gap-2">
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> {runStatus}
-                                </div>
+                                <LoadingState variant="tests" compact subtitle={runStatus} />
                             )}
 
                             {runError && (
-                                <div className="p-3 rounded-lg bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+                                <div className="p-3.5 rounded-xl bg-rose-950/35 border border-rose-500/40 text-rose-200 text-xs">
                                     {runError}
                                 </div>
                             )}
 
                             {serverNotice && (
-                                <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-500/30 text-amber-200 text-xs">
+                                <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/35 text-amber-200 text-xs">
                                     {serverNotice}
                                 </div>
                             )}
 
                             {(beforeResult || afterResult) && (
-                                <div className="space-y-3">
+                                <div className="space-y-3 rx-fade-up">
                                     <div className="flex flex-wrap gap-2">
                                         {beforeResult && (
                                             <span
-                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold border ${
                                                     beforeResult.failed === 0
-                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                                                        : "bg-red-500/15 text-red-300 border-red-500/30"
+                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+                                                        : "bg-rose-500/15 text-rose-300 border-rose-500/35"
                                                 }`}
                                             >
                                                 Before Fix: {beforeResult.passed} passed, {beforeResult.failed} failed ({beforeResult.duration_ms} ms)
@@ -274,10 +272,10 @@ export default function UnitTestsModal({
                                         )}
                                         {afterResult && (
                                             <span
-                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold border ${
                                                     afterResult.failed === 0
-                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                                                        : "bg-red-500/15 text-red-300 border-red-500/30"
+                                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+                                                        : "bg-rose-500/15 text-rose-300 border-rose-500/35"
                                                 }`}
                                             >
                                                 {beforeResult ? "After Fix" : "Result"}: {afterResult.passed} passed, {afterResult.failed} failed ({afterResult.duration_ms} ms)
@@ -286,19 +284,19 @@ export default function UnitTestsModal({
                                     </div>
 
                                     {afterResult?.tests?.length > 0 && (
-                                        <div className="rounded-lg border border-slate-800 bg-slate-950/80 divide-y divide-slate-800/70">
+                                        <div className="rounded-xl border border-slate-800/90 bg-[#09111f] divide-y divide-slate-800/60">
                                             {afterResult.tests.map((t, i) => (
-                                                <div key={i} className="px-3 py-2 flex items-start justify-between gap-3 text-xs">
+                                                <div key={i} className="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">
                                                     <div className="flex items-center gap-2 font-mono text-slate-200">
                                                         {t.status === "passed" ? (
                                                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                                                         ) : (
-                                                            <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                                                            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                                                         )}
                                                         <span>{t.name}</span>
                                                     </div>
                                                     {t.error && (
-                                                        <span className="text-[11px] font-mono text-red-300 break-all">
+                                                        <span className="text-[11px] font-mono text-rose-300 break-all">
                                                             {t.error}
                                                         </span>
                                                     )}
@@ -311,31 +309,31 @@ export default function UnitTestsModal({
 
                             <div>
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    <h3 className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">
                                         Generated Test Code
                                     </h3>
                                     <div className="flex items-center gap-2">
                                         <button
                                             onClick={handleDownload}
-                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 text-xs font-medium transition cursor-pointer"
                                         >
                                             <Download className="w-3.5 h-3.5" />
                                             {data.suggested_filename || "Download"}
                                         </button>
                                         <button
                                             onClick={handleCopy}
-                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 text-slate-200 text-xs font-medium transition cursor-pointer"
                                         >
                                             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                                             {copied ? "Copied!" : "Copy Code"}
                                         </button>
                                     </div>
                                 </div>
-                                <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre">
+                                <pre className="p-4 rounded-xl bg-[#050811] border border-slate-800/90 text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre">
                                     {data.test_code}
                                 </pre>
                             </div>
-                        </>
+                        </div>
                     )}
                 </div>
             </div>
