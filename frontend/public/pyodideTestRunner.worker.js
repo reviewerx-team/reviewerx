@@ -15,7 +15,7 @@ async function ensurePyodide() {
 }
 
 const TEST_HARNESS = `
-import contextlib, io, inspect, json, math, re, sys, time, types
+import contextlib, io, inspect, json, math, re, sys, time, types, unittest
 
 class _RaisesCtx:
     def __init__(self, expected):
@@ -50,6 +50,32 @@ def _install_pytest_shim():
     mod.mark = _Mark()
     sys.modules["pytest"] = mod
 
+def _run_callable_case(display_name, fn, results, out_buf):
+    param = getattr(fn, "_rx_parametrize", None)
+    if param:
+        _argnames, argvalues = param
+        for idx, vals in enumerate(argvalues):
+            case_name = f"{display_name}[{idx}]"
+            try:
+                with contextlib.redirect_stdout(out_buf):
+                    if isinstance(vals, (tuple, list)):
+                        fn(*vals)
+                    else:
+                        fn(vals)
+                results.append({"name": case_name, "status": "passed", "error": None})
+            except Exception as exc:
+                results.append({"name": case_name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+    else:
+        sig = inspect.signature(fn)
+        if len(sig.parameters) > 0:
+            return
+        try:
+            with contextlib.redirect_stdout(out_buf):
+                fn()
+            results.append({"name": display_name, "status": "passed", "error": None})
+        except Exception as exc:
+            results.append({"name": display_name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+
 def _run_reviewerx_tests(source_code, test_code, max_stdout=4000):
     t0 = time.perf_counter()
     out_buf = io.StringIO()
@@ -79,32 +105,34 @@ def _run_reviewerx_tests(source_code, test_code, max_stdout=4000):
         })
 
     for name, obj in list(ns.items()):
-        if not name.startswith("test_") or not callable(obj):
-            continue
-        param = getattr(obj, "_rx_parametrize", None)
-        if param:
-            _argnames, argvalues = param
-            for idx, vals in enumerate(argvalues):
-                case_name = f"{name}[{idx}]"
+        if name.startswith("test_") and callable(obj) and not inspect.isclass(obj):
+            _run_callable_case(name, obj, results, out_buf)
+        elif name.startswith("Test") and inspect.isclass(obj):
+            if issubclass(obj, unittest.TestCase):
+                for mname in unittest.defaultTestLoader.getTestCaseNames(obj):
+                    tc = obj(mname)
+                    try:
+                        with contextlib.redirect_stdout(out_buf):
+                            tc.setUp()
+                            try:
+                                getattr(tc, mname)()
+                            finally:
+                                tc.tearDown()
+                        results.append({"name": f"{name}.{mname}", "status": "passed", "error": None})
+                    except Exception as exc:
+                        results.append({"name": f"{name}.{mname}", "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+            else:
                 try:
-                    with contextlib.redirect_stdout(out_buf):
-                        if isinstance(vals, (tuple, list)):
-                            obj(*vals)
-                        else:
-                            obj(vals)
-                    results.append({"name": case_name, "status": "passed", "error": None})
+                    inst = obj()
                 except Exception as exc:
-                    results.append({"name": case_name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
-        else:
-            sig = inspect.signature(obj)
-            if len(sig.parameters) > 0:
-                continue
-            try:
-                with contextlib.redirect_stdout(out_buf):
-                    obj()
-                results.append({"name": name, "status": "passed", "error": None})
-            except Exception as exc:
-                results.append({"name": name, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+                    results.append({"name": f"{name}.__init__", "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+                    continue
+                for mname in dir(inst):
+                    if not mname.startswith("test_"):
+                        continue
+                    method = getattr(inst, mname, None)
+                    if callable(method):
+                        _run_callable_case(f"{name}.{mname}", method, results, out_buf)
 
     passed = sum(1 for r in results if r["status"] == "passed")
     failed = sum(1 for r in results if r["status"] == "failed")

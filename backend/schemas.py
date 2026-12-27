@@ -1,5 +1,5 @@
 from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Language = Literal["python", "javascript", "java", "cpp"]
 Severity = Literal["error", "warning", "info"]
@@ -23,6 +23,13 @@ class CodeRequest(BaseModel):
     language: Language
     code: str = Field(..., min_length=1, max_length=50000)
 
+    @field_validator("code")
+    @classmethod
+    def _non_blank_code(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Code cannot be empty or whitespace only.")
+        return v
+
 
 class DiagramRequest(CodeRequest):
     diagram_type: Optional[DiagramType] = None
@@ -39,9 +46,24 @@ class RunTestsRequest(BaseModel):
     source_code: str = Field(..., min_length=1, max_length=50000)
     test_code: str = Field(..., min_length=1, max_length=50000)
 
+    @field_validator("source_code", "test_code")
+    @classmethod
+    def _non_blank_test_fields(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Field cannot be empty or whitespace only.")
+        return v
+
 
 class RepoGitHubRequest(BaseModel):
     url: str = Field(..., min_length=10, max_length=500)
+
+    @field_validator("url")
+    @classmethod
+    def _non_blank_url(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("GitHub URL cannot be blank.")
+        return cleaned
 
 
 class ReviewRequest(CodeRequest):
@@ -58,6 +80,13 @@ class AskRequest(BaseModel):
     mode: ExplainMode = "beginner"
     history: list[dict[str, str]] = []
     provider: Optional[LLMProvider] = None
+
+    @field_validator("code", "question")
+    @classmethod
+    def _non_blank_ask_fields(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Field cannot be empty or whitespace only.")
+        return v
 
 
 class Finding(BaseModel):
@@ -94,6 +123,13 @@ class VerifyRequest(BaseModel):
     language: Language
     original_code: str = Field(..., min_length=1, max_length=50000)
     fixed_code: str = Field(..., min_length=1, max_length=50000)
+
+    @field_validator("original_code", "fixed_code")
+    @classmethod
+    def _non_blank_verify_fields(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Field cannot be empty or whitespace only.")
+        return v
 
 
 class VerifyResponse(BaseModel):

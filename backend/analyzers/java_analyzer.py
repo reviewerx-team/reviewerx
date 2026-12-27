@@ -25,7 +25,7 @@ def analyze_java(code: str) -> list[Finding]:
         code=code,
         filename=filename,
         command_builder=lambda path: ["javac", "-Xlint:all", path],
-        timeout_seconds=10,
+        timeout_seconds=20,
     )
 
     if returncode < 0:

@@ -456,6 +456,8 @@ def analyze_github_url(url: str) -> dict[str, Any]:
     clean_url = url.strip()
     if pr_m := GITHUB_PR_RE.match(clean_url):
         owner, repo, pr_num = pr_m.group(1), pr_m.group(2), pr_m.group(3)
+        if ".." in owner or ".." in repo:
+            raise ValueError("Invalid GitHub repository path segment.")
         api_url = f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_num}/files?per_page=50"
         pr_files = json.loads(_github_get(api_url).decode("utf-8"))
         files: dict[str, str] = {}
@@ -488,6 +490,8 @@ def analyze_github_url(url: str) -> dict[str, Any]:
 
     if repo_m := GITHUB_REPO_RE.match(clean_url):
         owner, repo, branch = repo_m.group(1), repo_m.group(2), repo_m.group(3)
+        if ".." in owner or ".." in repo or (branch and ".." in branch.split("/")):
+            raise ValueError("Invalid GitHub repository path segment.")
         if not branch:
             meta = json.loads(_github_get(f"https://api.github.com/repos/{owner}/{repo}").decode("utf-8"))
             branch = meta.get("default_branch", "main")
