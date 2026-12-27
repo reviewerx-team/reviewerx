@@ -9,6 +9,7 @@ export default function BrandLogo({
   size = 36,
   variant = "tile", // "tile" | "bare" | "gradient" | "mono"
   animated = false,
+  interactive = false,
   showWordmark = false,
   showTagline = false,
   light = false,
@@ -104,12 +105,34 @@ export default function BrandLogo({
   );
 
   if (!showWordmark) {
-    return <span className={`inline-flex items-center ${className}`}>{mark}</span>;
+    return (
+      <span
+        className={`inline-flex items-center ${
+          interactive
+            ? "transition-transform duration-200 hover:scale-105 hover:drop-shadow-[0_0_12px_rgba(34,211,238,0.45)]"
+            : ""
+        } ${className}`}
+      >
+        {mark}
+      </span>
+    );
   }
 
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      {mark}
+    <span
+      className={`group inline-flex items-center gap-2.5 ${
+        interactive ? "transition-transform duration-200 hover:translate-x-0.5" : ""
+      } ${className}`}
+    >
+      <span
+        className={
+          interactive
+            ? "inline-flex transition-transform duration-200 group-hover:scale-105 group-hover:drop-shadow-[0_0_12px_rgba(34,211,238,0.5)]"
+            : "inline-flex"
+        }
+      >
+        {mark}
+      </span>
       <span className="flex flex-col leading-none">
         <span
           className={`font-display font-bold tracking-tight text-lg ${

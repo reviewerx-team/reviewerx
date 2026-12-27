@@ -44,9 +44,18 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
         }
     }
 
+    function handleMouseMove(e) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    }
+
     return (
-        <div className="rx-panel mt-5 rounded-2xl overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
+        <div
+            onMouseMove={handleMouseMove}
+            className="rx-panel rx-spotlight mt-5 rounded-2xl overflow-hidden"
+        >
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
                 <div className="flex items-center gap-2 text-sm font-display font-semibold text-slate-100">
                     <MessageSquare className="w-4 h-4 text-cyan-400" />
                     <span>Ask ReviewerX Mentor</span>
@@ -70,7 +79,7 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
             </div>
 
             {messages.length > 0 && (
-                <div className="max-h-64 overflow-y-auto p-4 space-y-2.5 bg-[#050811]/60">
+                <div className="relative z-[1] max-h-64 overflow-y-auto p-4 space-y-2.5 bg-[#050811]/60">
                     {messages.map((m, idx) => (
                         <div
                             key={idx}
@@ -106,7 +115,7 @@ export default function BugChat({ language, code, findings, mode, resetKey, prov
                     e.preventDefault();
                     sendQuestion(input);
                 }}
-                className="flex items-center gap-2 p-3 border-t border-slate-800/80 bg-[#0b1120]/90"
+                className="relative z-[1] flex items-center gap-2 p-3 border-t border-slate-800/80 bg-[#0b1120]/90"
             >
                 <input
                     type="text"

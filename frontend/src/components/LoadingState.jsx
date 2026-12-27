@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 
 const PRESETS = {
@@ -11,7 +12,7 @@ const PRESETS = {
       "Grounding AI explanations in diagnostics...",
       "Preparing minimal verified fix...",
     ],
-    skeletons: 3,
+    skeletons: 2,
   },
   verify: {
     title: "Verifying Patch",
@@ -108,11 +109,12 @@ export default function LoadingState({
   useEffect(() => {
     if (preset.stages.length <= 1) return;
     const id = setInterval(() => {
-      setStageState((prev) => ({
-        variant,
-        idx: prev.variant === variant ? (prev.idx + 1) % preset.stages.length : 1,
-      }));
-    }, 1500);
+      setStageState((prev) => {
+        const cur = prev.variant === variant ? prev.idx : 0;
+        const next = Math.min(cur + 1, preset.stages.length - 1);
+        return { variant, idx: next };
+      });
+    }, 1150);
     return () => clearInterval(id);
   }, [variant, preset.stages.length]);
 
@@ -121,7 +123,7 @@ export default function LoadingState({
   if (compact) {
     return (
       <div
-        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-cyan-500/25 bg-[#09111f]/90 ${className}`}
+        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-cyan-500/30 bg-[#09111f]/90 backdrop-blur-sm shadow-[0_8px_24px_-16px_rgba(34,211,238,0.5)] ${className}`}
       >
         <BrandLogo size={24} variant="tile" animated />
         <div className="flex-1 min-w-0">
@@ -134,42 +136,108 @@ export default function LoadingState({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center text-center px-6 py-8 space-y-5 rx-fade-up ${className}`}
+      className={`flex flex-col items-center justify-center text-center px-5 py-7 space-y-5 rx-fade-up ${className}`}
       role="status"
       aria-live="polite"
     >
-      <div className="relative flex items-center justify-center">
+      {/* Orbital scanner ring around Prism X */}
+      <div className="relative flex items-center justify-center w-24 h-24">
         <div className="absolute w-24 h-24 rounded-full bg-blue-600/20 blur-2xl pointer-events-none" />
-        <div className="absolute w-16 h-16 rounded-full bg-emerald-500/15 blur-xl pointer-events-none" />
-        <BrandLogo size={56} variant="tile" animated />
+        <div className="absolute w-16 h-16 rounded-full bg-emerald-500/20 blur-xl pointer-events-none" />
+        <svg
+          className="absolute inset-0 w-24 h-24 rx-orbit-cw pointer-events-none"
+          viewBox="0 0 96 96"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle
+            cx="48"
+            cy="48"
+            r="42"
+            stroke="rgba(34,211,238,0.22)"
+            strokeWidth="1.3"
+            strokeDasharray="5 6"
+          />
+          <path
+            d="M48 6 A42 42 0 0 1 90 48"
+            stroke="#22D3EE"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </svg>
+        <svg
+          className="absolute inset-1.5 w-[84px] h-[84px] rx-orbit-ccw pointer-events-none"
+          viewBox="0 0 84 84"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M42 78 A36 36 0 0 1 6 42"
+            stroke="#10B981"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+        <BrandLogo size={52} variant="tile" animated />
       </div>
 
       <div className="space-y-2 max-w-sm w-full">
-        <span className="inline-block font-mono text-[10px] tracking-widest uppercase px-2.5 py-0.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-300">
+        <span className="inline-block font-mono text-[10px] tracking-[0.18em] uppercase px-2.5 py-0.5 rounded-full border border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
           {preset.badge}
         </span>
         <h3 className="font-display text-lg font-bold text-slate-100 tracking-tight">
           {preset.title}
         </h3>
-        <p key={activeStage} className="text-xs text-slate-400 rx-fade-up min-h-[18px]">
-          {activeStage}
-        </p>
-        <div className="rx-progress-bar h-1.5 w-full rounded-full mt-2" />
+        <div className="rx-progress-bar h-1.5 w-full rounded-full mt-1" />
       </div>
 
+      {/* Live Multi-Step Vertical Timeline */}
+      {preset.stages.length > 0 && (
+        <div className="w-full max-w-sm rounded-xl border border-slate-800/90 bg-[#080d1a]/80 p-3 space-y-2 text-left">
+          {preset.stages.map((label, idx) => {
+            const done = idx < stageIdx;
+            const active = idx === stageIdx;
+            return (
+              <div
+                key={label}
+                className={`flex items-center gap-2.5 text-[11px] transition-all duration-300 ${
+                  done
+                    ? "text-emerald-300/90"
+                    : active
+                      ? "text-slate-100 font-medium"
+                      : "text-slate-500"
+                }`}
+              >
+                {done ? (
+                  <span className="w-4 h-4 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0 rx-pop-in">
+                    <Check className="w-2.5 h-2.5 text-emerald-300" />
+                  </span>
+                ) : active ? (
+                  <span className="w-4 h-4 rounded-full bg-cyan-500/20 border border-cyan-400/70 flex items-center justify-center shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-ping" />
+                  </span>
+                ) : (
+                  <span className="w-4 h-4 rounded-full border border-slate-800 bg-slate-900/70 shrink-0" />
+                )}
+                <span className="truncate">{subtitle && active ? subtitle : label}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {preset.skeletons > 0 && (
-        <div className="w-full max-w-md space-y-2.5 pt-1">
+        <div className="w-full max-w-md space-y-2 pt-0.5">
           {Array.from({ length: preset.skeletons }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl border border-slate-800/80 bg-[#09111f]/70 p-3 space-y-2 text-left"
+              className="rounded-xl border border-slate-800/75 bg-[#09111f]/65 p-3 space-y-2 text-left"
             >
               <div className="flex items-center justify-between gap-3">
-                <div className="rx-skeleton h-3.5 w-24 rounded-md" />
-                <div className="rx-skeleton h-3 w-12 rounded-md" />
+                <div className="rx-skeleton h-3 w-24 rounded-md" />
+                <div className="rx-skeleton h-2.5 w-12 rounded-md" />
               </div>
-              <div className="rx-skeleton h-3 w-4/5 rounded-md" />
-              <div className="rx-skeleton h-2.5 w-3/5 rounded-md" />
+              <div className="rx-skeleton h-2.5 w-4/5 rounded-md" />
             </div>
           ))}
         </div>

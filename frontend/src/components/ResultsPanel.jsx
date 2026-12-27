@@ -27,29 +27,38 @@ export default function ResultsPanel({
   const hasWarnings = result && !hasErrors && result.warning_count > 0;
   const isClean = result && result.total_findings === 0;
 
+  function handleMouseMove(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  }
+
   return (
-    <div className="rx-panel flex flex-col rounded-2xl overflow-hidden min-h-[320px] lg:h-[560px]">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
+    <div
+      onMouseMove={handleMouseMove}
+      className="rx-panel rx-spotlight flex flex-col rounded-2xl overflow-hidden min-h-[320px] lg:h-[560px]"
+    >
+      <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
         <span className="font-display text-sm font-semibold text-slate-100">Review Results</span>
         <div className="flex items-center gap-2">
           {result?.ai_enabled && (
             <span
               title={result.ai_model ? `Model: ${result.ai_model}` : "AI Explained"}
-              className="inline-flex items-center gap-1 font-mono uppercase text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/35"
+              className="rx-pop-in inline-flex items-center gap-1 font-mono uppercase text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/35"
             >
               <Sparkles className="w-3 h-3" />{" "}
               {result.ai_model?.startsWith("ollama/") ? "Local Ollama" : "AI Explained"}
             </span>
           )}
           {result && !loading && (
-            <span className="font-mono uppercase text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+            <span className="rx-pop-in font-mono uppercase text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
               AST Verified
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
+      <div className="relative z-[1] flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
         {error && (
           <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/35 text-rose-200 text-xs rx-fade-up">
             {error}
@@ -62,7 +71,7 @@ export default function ResultsPanel({
           <div
             className={`rx-fade-up p-3.5 rounded-xl border text-sm space-y-1 ${
               verifyResult.verified
-                ? "border-emerald-500/45 bg-emerald-950/30 text-emerald-100"
+                ? "rx-celebrate border-emerald-500/45 bg-emerald-950/30 text-emerald-100"
                 : "border-amber-500/45 bg-amber-950/30 text-amber-100"
             }`}
           >
@@ -90,15 +99,22 @@ export default function ResultsPanel({
 
         {!result && !error && !loading && (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center gap-4 px-6">
-            <BrandLogo size={48} variant="tile" className="opacity-85" />
+            <div className="relative flex items-center justify-center">
+              <div className="absolute w-24 h-24 rounded-full bg-blue-600/15 blur-2xl pointer-events-none" />
+              <div className="absolute w-14 h-14 rounded-full bg-cyan-500/15 blur-xl pointer-events-none" />
+              <BrandLogo size={54} variant="tile" animated className="rx-pop-in relative z-[1]" />
+            </div>
             <div className="space-y-1.5 max-w-xs">
-              <div className="font-display text-sm font-semibold text-slate-200">
+              <div className="font-display text-sm font-semibold text-slate-100">
                 Ready for Evidence-First Review
               </div>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Select a language, paste or drop a file, and click{" "}
-                <strong className="text-cyan-300">Review Code</strong> to run real compiler &amp;
-                AST diagnostics.
+                <strong className="text-cyan-300">Review Code</strong> (or press{" "}
+                <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-300">
+                  Ctrl+Enter
+                </kbd>
+                ) to run real compiler &amp; AST diagnostics.
               </p>
             </div>
           </div>
@@ -114,7 +130,7 @@ export default function ResultsPanel({
                   ? "border-rose-500/40 bg-rose-950/25 text-rose-100"
                   : hasWarnings
                     ? "border-amber-500/40 bg-amber-950/25 text-amber-100"
-                    : "border-emerald-500/40 bg-emerald-950/25 text-emerald-100"
+                    : "rx-celebrate border-emerald-500/40 bg-emerald-950/25 text-emerald-100"
               }`}
             >
               <div className="flex items-center gap-2 font-display font-semibold">

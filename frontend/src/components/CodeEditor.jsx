@@ -98,17 +98,24 @@ export default function CodeEditor({
         editorRef.current.focus();
     }, [jumpTarget]);
 
+    function handleMouseMove(e) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    }
+
     const lineCount = code ? code.split("\n").length : 0;
 
     return (
         <div
+            onMouseMove={handleMouseMove}
             onDragOver={(e) => {
                 e.preventDefault();
                 setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            className={`rx-panel relative flex flex-col rounded-2xl overflow-hidden h-[380px] sm:h-[460px] lg:h-[560px] transition ${dragging ? "!border-cyan-400 ring-2 ring-cyan-500/40" : ""
+            className={`rx-panel rx-spotlight relative flex flex-col rounded-2xl overflow-hidden h-[380px] sm:h-[460px] lg:h-[560px] transition ${dragging ? "!border-cyan-400 ring-2 ring-cyan-500/40" : ""
                 }`}
         >
             {dragging && (
@@ -122,7 +129,7 @@ export default function CodeEditor({
                 </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-800/80 bg-[#0b1120]/90">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="font-display text-sm font-semibold text-slate-100">Code Editor</span>
                     {fileName && (
@@ -174,7 +181,8 @@ export default function CodeEditor({
                 </div>
             </div>
 
-            <div className="flex-1 min-h-0 bg-[#09111f]">
+            <div className="relative z-[1] flex-1 min-h-0 bg-[#09111f]">
+                {loading && <div className="rx-editor-scan" aria-hidden="true" />}
                 <Editor
                     height="100%"
                     language={language}
@@ -197,7 +205,7 @@ export default function CodeEditor({
 
             {loading && <div className="rx-scan-bar h-[2px] w-full bg-slate-800" />}
 
-            <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t border-slate-800/80 bg-[#0b1120]/90">
+            <div className="relative z-[1] flex items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t border-slate-800/80 bg-[#0b1120]/90">
                 <span className="text-xs font-mono text-slate-400 truncate">
                     {lineCount} lines · {language}
                     <span className="hidden sm:inline font-sans"> · Drag &amp; drop supported</span>
@@ -205,10 +213,16 @@ export default function CodeEditor({
                 <button
                     onClick={onReview}
                     disabled={loading || !code.trim()}
+                    title="Run review (Ctrl+Enter)"
                     className="rx-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl disabled:opacity-50 text-white text-xs sm:text-sm font-semibold shrink-0 cursor-pointer"
                 >
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                    {loading ? "Analyzing..." : "Review Code"}
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin relative z-[1]" /> : <Play className="w-4 h-4 relative z-[1]" />}
+                    <span className="relative z-[1]">{loading ? "Analyzing..." : "Review Code"}</span>
+                    {!loading && (
+                        <kbd className="hidden sm:inline-flex relative z-[1] font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/15 border border-white/20 text-white/90">
+                            Ctrl↵
+                        </kbd>
+                    )}
                 </button>
             </div>
         </div>

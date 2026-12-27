@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Code2,
   ShieldCheck,
@@ -26,6 +26,8 @@ import { supabase } from "./api/supabase";
 import { downloadMarkdownReport, exportPdfReport } from "./utils/exportReport";
 import BrandLogo from "./components/BrandLogo";
 import LoadingState from "./components/LoadingState";
+import SplashScreen from "./components/SplashScreen";
+import PipelineStepper from "./components/PipelineStepper";
 import CodeEditor from "./components/CodeEditor";
 import ResultsPanel from "./components/ResultsPanel";
 import QualityView from "./components/QualityView";
@@ -81,9 +83,9 @@ export default function App() {
   const [testLoading, setTestLoading] = useState(false);
   const [testError, setTestError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const reviewRef = useRef(null);
 
   useEffect(() => {
-    const splashTimer = setTimeout(() => setShowSplash(false), 1100);
     fetchHealth()
       .then((h) => {
         setHealth(h);
@@ -94,7 +96,7 @@ export default function App() {
         setHealthChecked(true);
       });
 
-    if (!supabase) return () => clearTimeout(splashTimer);
+    if (!supabase) return undefined;
     supabase.auth.getSession().then(({ data }) => setUser(data?.session?.user ?? null));
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
@@ -104,7 +106,6 @@ export default function App() {
       }
     });
     return () => {
-      clearTimeout(splashTimer);
       listener?.subscription?.unsubscribe();
     };
   }, []);
@@ -231,12 +232,42 @@ export default function App() {
   const ollamaAvailable = Boolean(health?.ollama_configured);
   const activeProvider = llmProvider === "ollama" && ollamaAvailable ? "ollama" : "gemini";
   const engineWaking = !healthChecked && !health;
+  const globalBusy = loading || verifying || testLoading;
+
+  useEffect(() => {
+    reviewRef.current = () => {
+      if (activeTab === "review" && !loading && code.trim()) {
+        handleReview();
+      }
+    };
+  });
+
+  useEffect(() => {
+    const onShortcut = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !showSplash) {
+        e.preventDefault();
+        reviewRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, [showSplash]);
 
   const sidebarContent = (
     <>
       <div>
         <div className="flex items-center justify-between px-1.5 mb-7">
-          <BrandLogo size={36} variant="tile" showWordmark showTagline />
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setShowSplash(true);
+            }}
+            title="Replay Prism X boot screen"
+            className="text-left cursor-pointer focus:outline-none"
+          >
+            <BrandLogo size={36} variant="tile" showWordmark showTagline interactive />
+          </button>
           <button
             onClick={() => setMobileMenuOpen(false)}
             className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 cursor-pointer"
@@ -371,37 +402,44 @@ export default function App() {
 
   const tabMeta = {
     review: {
-      title: "Code Review Studio",
+      lead: "Code Review",
+      accent: "Studio",
       subtitle: "Detect → Explain → Fix → Verify with deterministic AST & compiler evidence.",
     },
     quality: {
-      title: "Code Quality & Security",
+      lead: "Code Quality &",
+      accent: "Security",
       subtitle: "Composite A–F grading, Big-O complexity, OWASP taint flows, Bandit & smells.",
     },
     diagrams: {
-      title: "Visual Diagram Studio",
+      lead: "Visual Diagram",
+      accent: "Studio",
       subtitle: "Smart 10-diagram selector with Mermaid SVG/PNG export and Pyodide loop tracing.",
     },
     repo: {
-      title: "Project & Repo Analyzer",
+      lead: "Project & Repo",
+      accent: "Analyzer",
       subtitle: "Multi-file ZIP or GitHub import with DFS circular-import detection.",
     },
     history: {
-      title: "Review History",
+      lead: "Review",
+      accent: "History",
       subtitle: "Private per-user snapshots, recurring mistake analytics, and quality trends.",
     },
   }[activeTab];
 
   return (
     <div className="rx-app-bg min-h-screen flex flex-col md:flex-row text-slate-100">
-      {/* Brief Brand Splash Screen on Initial Load */}
+      {/* Slim top prism activity rail while analyzing/verifying/generating tests */}
+      {globalBusy && !showSplash && <div className="rx-top-rail" aria-hidden="true" />}
+
+      {/* Signature Prism X Boot / Loading Screen */}
       {showSplash && (
-        <div
-          onClick={() => setShowSplash(false)}
-          className="fixed inset-0 z-[70] bg-[#050811] flex items-center justify-center transition-opacity duration-300 cursor-pointer"
-        >
-          <LoadingState variant="splash" />
-        </div>
+        <SplashScreen
+          health={health}
+          healthChecked={healthChecked}
+          onFinish={() => setShowSplash(false)}
+        />
       )}
 
       {showAuth && (
@@ -494,10 +532,10 @@ export default function App() {
           </div>
         )}
 
-        <header className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <header className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
-              {tabMeta.title}
+              {tabMeta.lead} <span className="rx-text-prism">{tabMeta.accent}</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-0.5">{tabMeta.subtitle}</p>
           </div>
@@ -567,9 +605,16 @@ export default function App() {
           )}
         </header>
 
-        <div key={activeTab} className="rx-fade-up">
+        <div key={activeTab} className="rx-view-enter">
           {activeTab === "review" && (
             <>
+              <PipelineStepper
+                loading={loading}
+                verifying={verifying}
+                useAi={useAi}
+                result={result}
+                verifyResult={verifyResult}
+              />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
                 <CodeEditor
                   language={language}
