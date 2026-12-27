@@ -133,7 +133,10 @@ export async function fetchHistory() {
     const res = await fetch(`${API_BASE}/api/history`, {
         headers: await getAuthHeaders(),
     });
-    if (!res.ok) throw new Error(`Failed to load history (${res.status})`);
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to load history (${res.status})`);
+    }
     return res.json();
 }
 

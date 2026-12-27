@@ -732,6 +732,7 @@ export default function App() {
                 setResult(null);
                 setVerifyResult(null);
                 setUndoSnapshot(null);
+                setError("");
                 setChatResetKey((k) => k + 1);
                 setActiveTab("review");
               }}

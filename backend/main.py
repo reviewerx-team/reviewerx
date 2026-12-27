@@ -3,7 +3,7 @@ import os
 import shutil
 from typing import Optional
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from database import check_db_connection, get_review_history, save_review_to_db
 from schemas import (
@@ -20,7 +20,7 @@ from schemas import (
 )
 from analyzers.router import run_analyzer
 from services.ai_explainer import enrich_with_ai
-from services.auth import get_optional_user_id
+from services.auth import get_optional_user_id, is_auth_configured, verify_bearer_token
 from services.complexity_analyzer import analyze_complexity
 from services.diagram_engine import generate_diagrams
 from services.llm_provider import get_provider_status, is_gemini_configured, is_ollama_configured
@@ -59,6 +59,7 @@ def health_check():
         "status": "ready",
         "database_connected": db_ok,
         "database": db_info,
+        "auth_configured": is_auth_configured(),
         "ai_configured": is_gemini_configured() or is_ollama_configured(),
         "ollama_configured": is_ollama_configured(),
         "server_test_runner_enabled": is_server_test_runner_enabled(),
@@ -229,8 +230,21 @@ def execute_unit_tests(request: RunTestsRequest):
 @app.get("/api/history")
 def list_history(
     limit: int = Query(25, ge=1, le=100),
-    user_id: Optional[str] = Depends(get_optional_user_id),
+    authorization: Optional[str] = Header(default=None),
 ):
+    if not authorization:
+        return get_review_history(user_id=None, limit=limit)
+    if not is_auth_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Backend Supabase Auth verification is not configured (missing SUPABASE_URL or SUPABASE_ANON_KEY on Render).",
+        )
+    user_id = verify_bearer_token(authorization)
+    if not user_id:
+        raise HTTPException(
+            status_code=401,
+            detail="Your sign-in session could not be verified. Please sign out and sign in again.",
+        )
     return get_review_history(user_id=user_id, limit=limit)
 
 

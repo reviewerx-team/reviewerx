@@ -12,28 +12,31 @@ import { fetchHistory } from "../api/client";
 import LoadingState from "./LoadingState";
 
 export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
-    const [history, setHistory] = useState(null);
-    const [error, setError] = useState("");
+    const [historyState, setHistoryState] = useState(null);
+    const [errorState, setErrorState] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
     const [fetchedKey, setFetchedKey] = useState("");
 
-    const requestKey = user ? `${user.id}:${reloadKey}` : "";
-    const loading = Boolean(user) && fetchedKey !== requestKey;
+    const userId = user?.id || "";
+    const requestKey = userId ? `${userId}:${reloadKey}` : "";
+    const loading = Boolean(userId) && fetchedKey !== requestKey;
+    const history = userId && historyState?.userId === userId ? historyState.data : null;
+    const error = userId && errorState?.userId === userId ? errorState.message : "";
 
     useEffect(() => {
-        if (!user) return;
+        if (!userId) return;
         let cancelled = false;
-        const currentKey = `${user.id}:${reloadKey}`;
+        const currentKey = `${userId}:${reloadKey}`;
 
         fetchHistory()
             .then((data) => {
                 if (cancelled) return;
-                setHistory(data);
-                setError("");
+                setHistoryState({ userId, data });
+                setErrorState(null);
             })
             .catch((err) => {
                 if (cancelled) return;
-                setError(err.message);
+                setErrorState({ userId, message: err.message });
             })
             .finally(() => {
                 if (!cancelled) setFetchedKey(currentKey);
@@ -42,10 +45,23 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
         return () => {
             cancelled = true;
         };
-    }, [user, reloadKey]);
+    }, [userId, reloadKey]);
 
     function load() {
         setReloadKey((k) => k + 1);
+    }
+
+    function formatDate(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
+    }
+
+    function previewFirstLine(src) {
+        const line = String(src || "")
+            .split("\n")
+            .find((l) => l.trim());
+        return line || "(empty snippet)";
     }
 
     if (!user) {
@@ -110,6 +126,10 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                 <div className="rx-panel rounded-2xl min-h-[280px] flex items-center justify-center">
                     <LoadingState variant="history" />
                 </div>
+            )}
+
+            {loading && history && (
+                <LoadingState variant="history" compact subtitle="Syncing latest reviews..." />
             )}
 
             {history && (
@@ -196,21 +216,22 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                             ) : (
                                 <div className="flex items-end gap-2.5 h-36 pt-4">
                                     {history.quality_trend.map((pt, idx) => {
-                                        const barHeight = Math.max(12, Math.min(100, pt.score));
+                                        const scoreVal = Number(pt.score) || 0;
+                                        const barHeight = Math.max(12, Math.min(100, scoreVal));
                                         return (
                                             <div
                                                 key={idx}
                                                 className="flex-1 flex flex-col items-center justify-end h-full gap-1"
-                                                title={`${pt.language.toUpperCase()} · Quality ${pt.score} · ${pt.errors} error(s)`}
+                                                title={`${pt.language.toUpperCase()} · Quality ${Math.round(scoreVal)} · ${pt.errors} error(s)`}
                                             >
                                                 <span className="text-[10px] font-mono text-slate-300">
-                                                    {Math.round(pt.score)}
+                                                    {Math.round(scoreVal)}
                                                 </span>
                                                 <div className="w-full max-w-[36px] bg-[#09111f] border border-slate-800/60 rounded-t-lg h-24 flex items-end overflow-hidden">
                                                     <div
-                                                        className={`w-full rounded-t-md transition-all duration-500 ${pt.score >= 75
+                                                        className={`w-full rounded-t-md transition-all duration-500 ${scoreVal >= 75
                                                                 ? "bg-gradient-to-t from-emerald-600 to-emerald-400"
-                                                                : pt.score >= 50
+                                                                : scoreVal >= 50
                                                                     ? "bg-gradient-to-t from-amber-500 to-amber-300"
                                                                     : "bg-gradient-to-t from-rose-600 to-rose-400"
                                                             }`}
@@ -235,42 +256,45 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                                 No saved reviews under your account yet—run a review in the Code Review tab!
                             </div>
                         ) : (
-                            history.reviews.map((rev, idx) => (
-                                <div
-                                    key={rev.id}
-                                    className={`p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                                        idx < 4 ? `rx-stagger-${idx + 1}` : ""
-                                    }`}
-                                >
-                                    <div className="space-y-1.5 min-w-0">
-                                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                                            <span className="font-mono font-bold uppercase px-2 py-0.5 rounded-full border border-blue-500/30 bg-blue-500/15 text-blue-300">
-                                                {rev.language}
-                                            </span>
-                                            <span className="font-mono text-rose-300">{rev.error_count} error(s)</span>
-                                            <span className="font-mono text-amber-300">{rev.warn_count} warning(s)</span>
-                                            {rev.quality_score != null && (
-                                                <span className="font-mono text-emerald-300">Quality: {rev.quality_score}</span>
-                                            )}
-                                            {rev.created_at && (
-                                                <span className="text-slate-500">
-                                                    {new Date(rev.created_at).toLocaleString()}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <pre className="text-xs font-mono text-slate-300 truncate max-w-2xl">
-                                            {rev.source_code.split("\n")[0]}
-                                        </pre>
-                                    </div>
-
-                                    <button
-                                        onClick={() => onLoadReview(rev.language, rev.source_code)}
-                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl rx-btn-primary text-white text-xs font-medium shrink-0 cursor-pointer"
+                            history.reviews.map((rev, idx) => {
+                                const formattedDate = formatDate(rev.created_at);
+                                return (
+                                    <div
+                                        key={rev.id}
+                                        className={`p-4 rounded-2xl rx-panel rx-card-hover rx-fade-up flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                                            idx < 4 ? `rx-stagger-${idx + 1}` : ""
+                                        }`}
                                     >
-                                        Open in Editor <ArrowUpRight className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            ))
+                                        <div className="space-y-1.5 min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                                                <span className="font-mono font-bold uppercase px-2 py-0.5 rounded-full border border-blue-500/30 bg-blue-500/15 text-blue-300">
+                                                    {rev.language}
+                                                </span>
+                                                <span className="font-mono text-rose-300">{rev.error_count} error(s)</span>
+                                                <span className="font-mono text-amber-300">{rev.warn_count} warning(s)</span>
+                                                {rev.quality_score != null && (
+                                                    <span className="font-mono text-emerald-300">
+                                                        Quality: {Math.round(Number(rev.quality_score))}
+                                                    </span>
+                                                )}
+                                                {formattedDate && (
+                                                    <span className="text-slate-500">{formattedDate}</span>
+                                                )}
+                                            </div>
+                                            <pre className="text-xs font-mono text-slate-300 truncate max-w-2xl">
+                                                {previewFirstLine(rev.source_code)}
+                                            </pre>
+                                        </div>
+
+                                        <button
+                                            onClick={() => onLoadReview(rev.language, rev.source_code)}
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl rx-btn-primary text-white text-xs font-medium shrink-0 cursor-pointer"
+                                        >
+                                            Open in Editor <ArrowUpRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                );
+                            })
                         )}
                     </div>
                 </>
