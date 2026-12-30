@@ -7,18 +7,35 @@ import {
     Lock,
     BarChart3,
     TrendingUp,
+    Search,
+    Trash2,
 } from "lucide-react";
-import { fetchHistory } from "../api/client";
+import { deleteHistoryItem, fetchHistory } from "../api/client";
 import LoadingState from "./LoadingState";
+
+const LANG_FILTERS = [
+    { id: "", label: "All" },
+    { id: "python", label: "Python" },
+    { id: "javascript", label: "JS" },
+    { id: "java", label: "Java" },
+    { id: "cpp", label: "C++" },
+];
+const PAGE_SIZE = 20;
 
 export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
     const [historyState, setHistoryState] = useState(null);
     const [errorState, setErrorState] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
     const [fetchedKey, setFetchedKey] = useState("");
+    const [langFilter, setLangFilter] = useState("");
+    const [searchInput, setSearchInput] = useState("");
+    const [searchQuery, setSearchQuery] = useState("");
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
 
     const userId = user?.id || "";
-    const requestKey = userId ? `${userId}:${reloadKey}` : "";
+    const requestKey = userId ? `${userId}:${langFilter}:${searchQuery}:${reloadKey}` : "";
     const loading = Boolean(userId) && fetchedKey !== requestKey;
     const history = userId && historyState?.userId === userId ? historyState.data : null;
     const error = userId && errorState?.userId === userId ? errorState.message : "";
@@ -26,9 +43,9 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
     useEffect(() => {
         if (!userId) return;
         let cancelled = false;
-        const currentKey = `${userId}:${reloadKey}`;
+        const currentKey = `${userId}:${langFilter}:${searchQuery}:${reloadKey}`;
 
-        fetchHistory()
+        fetchHistory({ limit: PAGE_SIZE, offset: 0, language: langFilter, q: searchQuery })
             .then((data) => {
                 if (cancelled) return;
                 setHistoryState({ userId, data });
@@ -45,10 +62,54 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
         return () => {
             cancelled = true;
         };
-    }, [userId, reloadKey]);
+    }, [userId, langFilter, searchQuery, reloadKey]);
 
     function load() {
+        setConfirmDeleteId(null);
         setReloadKey((k) => k + 1);
+    }
+
+    async function handleLoadMore() {
+        if (!history || !userId || loadingMore) return;
+        setLoadingMore(true);
+        try {
+            const next = await fetchHistory({
+                limit: PAGE_SIZE,
+                offset: history.reviews.length,
+                language: langFilter,
+                q: searchQuery,
+            });
+            setHistoryState((prev) => {
+                if (!prev || prev.userId !== userId) return prev;
+                const seen = new Set(prev.data.reviews.map((r) => r.id));
+                const merged = [...prev.data.reviews, ...next.reviews.filter((r) => !seen.has(r.id))];
+                return {
+                    userId,
+                    data: {
+                        ...next,
+                        reviews: merged,
+                    },
+                };
+            });
+        } catch (err) {
+            setErrorState({ userId, message: err.message });
+        } finally {
+            setLoadingMore(false);
+        }
+    }
+
+    async function handleDelete(reviewId) {
+        if (!userId || deletingId) return;
+        setDeletingId(reviewId);
+        try {
+            await deleteHistoryItem(reviewId);
+            setConfirmDeleteId(null);
+            setReloadKey((k) => k + 1);
+        } catch (err) {
+            setErrorState({ userId, message: err.message });
+        } finally {
+            setDeletingId(null);
+        }
     }
 
     function formatDate(iso) {
@@ -162,7 +223,6 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
 
                     {/* Mistake Analytics Charts */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {/* Top Recurring Mistakes */}
                         <div className="p-5 rounded-2xl rx-panel space-y-3 rx-fade-up">
                             <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
                                 <BarChart3 className="w-4 h-4 text-amber-400" />
@@ -202,7 +262,6 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                             )}
                         </div>
 
-                        {/* Quality Score Trend */}
                         <div className="p-5 rounded-2xl rx-panel space-y-3 rx-fade-up">
                             <div className="flex items-center gap-2 font-display text-sm font-semibold text-slate-100">
                                 <TrendingUp className="w-4 h-4 text-emerald-400" />
@@ -249,15 +308,67 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                         </div>
                     </div>
 
+                    {/* Search & Language Filter Toolbar */}
+                    <div className="rx-panel rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {LANG_FILTERS.map((lf) => (
+                                <button
+                                    key={lf.id || "all"}
+                                    type="button"
+                                    onClick={() => setLangFilter(lf.id)}
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                                        langFilter === lf.id
+                                            ? "bg-blue-600/25 border border-cyan-400/50 text-cyan-200"
+                                            : "bg-[#09111f] border border-slate-800 text-slate-400 hover:text-slate-200"
+                                    }`}
+                                >
+                                    {lf.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                setSearchQuery(searchInput.trim());
+                            }}
+                            className="flex items-center gap-2 sm:w-72"
+                        >
+                            <div className="relative flex-1">
+                                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={searchInput}
+                                    onChange={(e) => {
+                                        setSearchInput(e.target.value);
+                                        if (!e.target.value.trim()) setSearchQuery("");
+                                    }}
+                                    placeholder="Search code snippets..."
+                                    className="rx-input w-full rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500"
+                                />
+                            </div>
+                            <button
+                                type="submit"
+                                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                            >
+                                Filter
+                            </button>
+                        </form>
+                    </div>
+
                     {/* Recent Reviews List */}
                     <div className="space-y-3">
                         {history.reviews.length === 0 ? (
                             <div className="p-6 rounded-2xl rx-panel text-sm text-slate-400">
-                                No saved reviews under your account yet—run a review in the Code Review tab!
+                                {langFilter || searchQuery
+                                    ? "No saved reviews match your current filter."
+                                    : "No saved reviews under your account yet—run a review in the Code Review tab!"}
                             </div>
                         ) : (
                             history.reviews.map((rev, idx) => {
                                 const formattedDate = formatDate(rev.created_at);
+                                const isConfirming = confirmDeleteId === rev.id;
+                                const isDeleting = deletingId === rev.id;
                                 return (
                                     <div
                                         key={rev.id}
@@ -286,17 +397,64 @@ export default function HistoryView({ user, onOpenAuth, onLoadReview }) {
                                             </pre>
                                         </div>
 
-                                        <button
-                                            onClick={() => onLoadReview(rev.language, rev.source_code)}
-                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl rx-btn-primary text-white text-xs font-medium shrink-0 cursor-pointer"
-                                        >
-                                            Open in Editor <ArrowUpRight className="w-3.5 h-3.5" />
-                                        </button>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            {isConfirming ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDelete(rev.id)}
+                                                        disabled={isDeleting}
+                                                        className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+                                                    >
+                                                        {isDeleting ? "Deleting..." : "Confirm"}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setConfirmDeleteId(null)}
+                                                        className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfirmDeleteId(rev.id)}
+                                                    title="Delete review"
+                                                    className="p-2 rounded-xl border border-slate-800 bg-[#09111f] hover:border-rose-500/45 hover:text-rose-300 text-slate-400 transition cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            )}
+
+                                            <button
+                                                onClick={() => onLoadReview(rev.language, rev.source_code)}
+                                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl rx-btn-primary text-white text-xs font-medium cursor-pointer"
+                                            >
+                                                Open in Editor <ArrowUpRight className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
                                     </div>
                                 );
                             })
                         )}
                     </div>
+
+                    {history.has_more && (
+                        <div className="flex justify-center pt-1">
+                            <button
+                                type="button"
+                                onClick={handleLoadMore}
+                                disabled={loadingMore}
+                                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl border border-cyan-500/35 bg-[#09111f] hover:bg-cyan-500/10 disabled:opacity-50 text-cyan-200 text-xs font-medium transition cursor-pointer"
+                            >
+                                {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {loadingMore
+                                    ? "Loading more..."
+                                    : `Load More (${history.reviews.length} of ${history.total_matching})`}
+                            </button>
+                        </div>
+                    )}
                 </>
             )}
         </div>

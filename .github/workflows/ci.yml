@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Syntax check (py_compile)
+        run: python -m compileall -q main.py schemas.py database.py analyzers services tests
+      - name: Ruff fatal check (syntax & undefined names)
+        run: python -m ruff check --select E9,F63,F7,F82 .
+      - name: Run core unit tests
+        run: python -m unittest tests/test_core.py -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Node dependencies
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Production Vite build
+        run: npm run build
+      - name: Export report unit tests
+        run: node tests/exportReport.test.mjs

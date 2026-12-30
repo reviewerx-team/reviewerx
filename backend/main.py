@@ -1,15 +1,23 @@
 import importlib.util
 import os
 import shutil
+import uuid
 from typing import Optional
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from database import check_db_connection, get_review_history, save_review_to_db
+from database import (
+    check_db_connection,
+    delete_review_from_db,
+    get_review_history,
+    mark_review_findings_verified,
+    save_review_to_db,
+)
 from schemas import (
     AskRequest,
     CodeRequest,
     DiagramRequest,
+    Language,
     RepoGitHubRequest,
     ReviewRequest,
     ReviewResponse,
@@ -25,6 +33,7 @@ from services.complexity_analyzer import analyze_complexity
 from services.diagram_engine import generate_diagrams
 from services.llm_provider import get_provider_status, is_gemini_configured, is_ollama_configured
 from services.quality_analyzer import analyze_quality
+from services.rate_limiter import rate_limit_ai, rate_limit_heavy
 from services.repo_analyzer import analyze_github_url, analyze_zip_archive
 from services.smell_detector import analyze_smells, compute_composite_grade
 from services.taint_analyzer import analyze_taint
@@ -76,7 +85,7 @@ def health_check():
     }
 
 
-@app.post("/api/review", response_model=ReviewResponse)
+@app.post("/api/review", response_model=ReviewResponse, dependencies=[Depends(rate_limit_ai)])
 def review_code(
     request: ReviewRequest,
     user_id: Optional[str] = Depends(get_optional_user_id),
@@ -104,9 +113,10 @@ def review_code(
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
 
+    saved_review_id = None
     if user_id:
         quality = analyze_quality(request.language, request.code)
-        save_review_to_db(
+        saved_review_id = save_review_to_db(
             language=request.language,
             source_code=request.code,
             findings=findings,
@@ -127,11 +137,15 @@ def review_code(
         ai_model=ai_model,
         ai_notice=ai_notice,
         fixed_code=fixed_code,
+        review_id=saved_review_id,
     )
 
 
 @app.post("/api/verify", response_model=VerifyResponse)
-def verify_fix(request: VerifyRequest):
+def verify_fix(
+    request: VerifyRequest,
+    user_id: Optional[str] = Depends(get_optional_user_id),
+):
     original_findings = run_analyzer(request.language, request.original_code)
     new_findings = run_analyzer(request.language, request.fixed_code)
 
@@ -151,6 +165,13 @@ def verify_fix(request: VerifyRequest):
     else:
         verified = False
         summary = f"Not resolved: {len(new_findings)} finding(s) still detected after applying the fix."
+
+    if verified and user_id and request.review_id:
+        try:
+            uuid.UUID(request.review_id)
+            mark_review_findings_verified(request.review_id, user_id)
+        except ValueError:
+            pass
 
     return VerifyResponse(
         language=request.language,
@@ -207,7 +228,7 @@ def analyze_deep(request: CodeRequest):
     }
 
 
-@app.post("/api/analyze-repo")
+@app.post("/api/analyze-repo", dependencies=[Depends(rate_limit_heavy)])
 async def analyze_repo_zip(file: UploadFile = File(...)):
     data = await file.read(10 * 1024 * 1024 + 1)
     if len(data) > 10 * 1024 * 1024:
@@ -218,7 +239,7 @@ async def analyze_repo_zip(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@app.post("/api/analyze-repo/github")
+@app.post("/api/analyze-repo/github", dependencies=[Depends(rate_limit_heavy)])
 def analyze_repo_github(request: RepoGitHubRequest):
     try:
         return analyze_github_url(request.url)
@@ -236,6 +257,9 @@ def execute_unit_tests(request: RunTestsRequest):
 @app.get("/api/history")
 def list_history(
     limit: int = Query(25, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=5000),
+    language: Optional[Language] = Query(default=None),
+    q: Optional[str] = Query(default=None, max_length=120),
     authorization: Optional[str] = Header(default=None),
 ):
     if not authorization:
@@ -251,10 +275,35 @@ def list_history(
             status_code=401,
             detail="Your sign-in session could not be verified. Please sign out and sign in again.",
         )
-    return get_review_history(user_id=user_id, limit=limit)
+    return get_review_history(user_id=user_id, limit=limit, offset=offset, language=language, query=q)
 
 
-@app.post("/api/generate-tests")
+@app.delete("/api/history/{review_id}")
+def remove_history_item(
+    review_id: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Sign in required to delete reviews.")
+    if not is_auth_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Backend Supabase Auth verification is not configured.",
+        )
+    try:
+        uuid.UUID(review_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid review ID.") from exc
+    user_id = verify_bearer_token(authorization)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Your sign-in session could not be verified.")
+    deleted = delete_review_from_db(review_id=review_id, user_id=user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Review not found.")
+    return {"deleted": True, "id": review_id}
+
+
+@app.post("/api/generate-tests", dependencies=[Depends(rate_limit_ai)])
 def create_unit_tests(request: TestGenRequest):
     return generate_unit_tests(request.language, request.code, provider=request.provider)
 
@@ -270,7 +319,7 @@ def create_diagrams(request: DiagramRequest):
     )
 
 
-@app.post("/api/ask")
+@app.post("/api/ask", dependencies=[Depends(rate_limit_ai)])
 def ask_bug_mentor(request: AskRequest):
     return answer_bug_question(
         language=request.language,

@@ -83,30 +83,54 @@ def save_review_to_db(
         return None
 
 
-def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any]:
-    """Fetch recent reviews, aggregate stats, top mistakes, and quality trend for a signed-in user."""
+def get_review_history(
+    user_id: Optional[str],
+    limit: int = 25,
+    offset: int = 0,
+    language: Optional[str] = None,
+    query: Optional[str] = None,
+) -> dict[str, Any]:
+    """Fetch recent reviews (with optional filter/search/pagination), stats, top mistakes, and quality trend."""
     empty = {
         "stats": {"total_reviews": 0, "total_errors": 0, "total_warnings": 0, "by_language": {}},
         "top_mistakes": [],
         "quality_trend": [],
         "reviews": [],
+        "total_matching": 0,
+        "has_more": False,
     }
     if not user_id:
         return empty
 
+    where_clauses = ["user_id = :user_id"]
+    params: dict[str, Any] = {"user_id": user_id, "limit": limit, "offset": offset}
+    if language:
+        where_clauses.append("language = :language")
+        params["language"] = language
+    if query and query.strip():
+        where_clauses.append("source_code ILIKE :q")
+        params["q"] = f"%{query.strip()}%"
+    where_sql = " AND ".join(where_clauses)
+
     try:
         with engine.connect() as conn:
+            total_matching_row = conn.execute(
+                text(f"SELECT COUNT(*) FROM reviews WHERE {where_sql}"),
+                params,
+            ).fetchone()
+            total_matching = int(total_matching_row[0]) if total_matching_row else 0
+
             rows = conn.execute(
                 text(
-                    """
+                    f"""
                     SELECT id, language, source_code, error_count, warn_count, quality_score, created_at
                     FROM reviews
-                    WHERE user_id = :user_id
+                    WHERE {where_sql}
                     ORDER BY created_at DESC
-                    LIMIT :limit
+                    LIMIT :limit OFFSET :offset
                     """
                 ),
-                {"user_id": user_id, "limit": limit},
+                params,
             ).fetchall()
 
             stats = conn.execute(
@@ -164,7 +188,7 @@ def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any
                 for r in rows
             ]
 
-            # Oldest -> newest for the last 10 reviews
+            # Oldest -> newest for the last 10 matching reviews shown
             trend = [
                 {
                     "label": f"#{idx + 1}",
@@ -193,7 +217,53 @@ def get_review_history(user_id: Optional[str], limit: int = 25) -> dict[str, Any
                 ],
                 "quality_trend": trend,
                 "reviews": reviews_list,
+                "total_matching": total_matching,
+                "has_more": (offset + len(reviews_list)) < total_matching,
             }
     except Exception as exc:
         print(f"[DB History Warning] {exc}")
         return empty
+
+
+def delete_review_from_db(review_id: str, user_id: str) -> bool:
+    """Delete a review (and its findings) owned by user_id."""
+    try:
+        with engine.begin() as conn:
+            owned = conn.execute(
+                text("SELECT 1 FROM reviews WHERE id = :review_id AND user_id = :user_id"),
+                {"review_id": review_id, "user_id": user_id},
+            ).fetchone()
+            if not owned:
+                return False
+            conn.execute(
+                text("DELETE FROM findings WHERE review_id = :review_id"),
+                {"review_id": review_id},
+            )
+            conn.execute(
+                text("DELETE FROM reviews WHERE id = :review_id AND user_id = :user_id"),
+                {"review_id": review_id, "user_id": user_id},
+            )
+            return True
+    except Exception as exc:
+        print(f"[DB Delete Warning] {exc}")
+        return False
+
+
+def mark_review_findings_verified(review_id: str, user_id: str) -> bool:
+    """Mark findings as verified for a review owned by user_id."""
+    try:
+        with engine.begin() as conn:
+            owned = conn.execute(
+                text("SELECT 1 FROM reviews WHERE id = :review_id AND user_id = :user_id"),
+                {"review_id": review_id, "user_id": user_id},
+            ).fetchone()
+            if not owned:
+                return False
+            conn.execute(
+                text("UPDATE findings SET is_verified = true WHERE review_id = :review_id"),
+                {"review_id": review_id},
+            )
+            return True
+    except Exception as exc:
+        print(f"[DB Verify Mark Warning] {exc}")
+        return False

@@ -40,15 +40,17 @@ export async function submitCodeReview(
     return res.json();
 }
 
-export async function verifyCodeFix(language, originalCode, fixedCode) {
+export async function verifyCodeFix(language, originalCode, fixedCode, reviewId = null) {
+    const body = {
+        language,
+        original_code: originalCode,
+        fixed_code: fixedCode,
+    };
+    if (reviewId) body.review_id = reviewId;
     const res = await fetch(`${API_BASE}/api/verify`, {
         method: "POST",
         headers: await getAuthHeaders(),
-        body: JSON.stringify({
-            language,
-            original_code: originalCode,
-            fixed_code: fixedCode,
-        }),
+        body: JSON.stringify(body),
     });
 
     if (!res.ok) {
@@ -129,13 +131,30 @@ export async function analyzeRepoGitHub(url) {
     return res.json();
 }
 
-export async function fetchHistory() {
-    const res = await fetch(`${API_BASE}/api/history`, {
+export async function fetchHistory({ limit = 25, offset = 0, language = "", q = "" } = {}) {
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    if (offset > 0) params.set("offset", String(offset));
+    if (language) params.set("language", language);
+    if (q.trim()) params.set("q", q.trim());
+    const res = await fetch(`${API_BASE}/api/history?${params.toString()}`, {
         headers: await getAuthHeaders(),
     });
     if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.detail || `Failed to load history (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function deleteHistoryItem(reviewId) {
+    const res = await fetch(`${API_BASE}/api/history/${encodeURIComponent(reviewId)}`, {
+        method: "DELETE",
+        headers: await getAuthHeaders(),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to delete review (${res.status})`);
     }
     return res.json();
 }

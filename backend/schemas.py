@@ -114,6 +114,7 @@ class ReviewResponse(BaseModel):
     ai_model: Optional[str] = None
     ai_notice: Optional[str] = None
     fixed_code: Optional[str] = None
+    review_id: Optional[str] = None
     disclaimer: str = (
         "Findings are based on parser, compiler, or static-analysis evidence. "
         "AI explanations are guidance only and do not prove logical correctness."
@@ -124,6 +125,7 @@ class VerifyRequest(BaseModel):
     language: Language
     original_code: str = Field(..., min_length=1, max_length=50000)
     fixed_code: str = Field(..., min_length=1, max_length=50000)
+    review_id: Optional[str] = None
 
     @field_validator("original_code", "fixed_code")
     @classmethod

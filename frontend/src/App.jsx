@@ -168,7 +168,7 @@ export default function App() {
     setVerifying(true);
     setError("");
     try {
-      const verification = await verifyCodeFix(language, previousCode, fixedCode);
+      const verification = await verifyCodeFix(language, previousCode, fixedCode, previousResult?.review_id || null);
       setUndoSnapshot({ code: previousCode, result: previousResult });
       setCode(fixedCode);
       setVerifyResult(verification);
