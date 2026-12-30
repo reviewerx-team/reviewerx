@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { DiffEditor } from "@monaco-editor/react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -7,9 +9,14 @@ import {
   Loader2,
   ShieldCheck,
   RotateCcw,
+  Columns2,
+  AlignLeft,
+  Download,
 } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import LoadingState from "./LoadingState";
+
+const EXT_MAP = { python: "py", javascript: "js", java: "java", cpp: "cpp" };
 
 export default function ResultsPanel({
   result,
@@ -25,9 +32,22 @@ export default function ResultsPanel({
   onSelectLine,
   onApplyAndVerify,
 }) {
+  const [sideBySide, setSideBySide] = useState(true);
   const hasErrors = result && result.error_count > 0;
   const hasWarnings = result && !hasErrors && result.warning_count > 0;
   const isClean = result && result.total_findings === 0;
+
+  function handleDownloadFix() {
+    if (!result?.fixed_code) return;
+    const ext = EXT_MAP[result.language] || "txt";
+    const blob = new Blob([result.fixed_code], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `reviewerx-fixed.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function handleMouseMove(e) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -213,31 +233,59 @@ export default function ResultsPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-display font-semibold text-indigo-300">
                     <Wrench className="w-3.5 h-3.5" />
-                    <span>AI Suggested Fix (Preview)</span>
+                    <span>AI Suggested Fix (Diff Viewer)</span>
                   </div>
-                  <button
-                    onClick={() => onApplyAndVerify(result.fixed_code)}
-                    disabled={verifying}
-                    className="rx-btn-emerald inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    {verifying ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                    )}
-                    {verifying ? "Verifying..." : "Apply Fix & Re-Verify"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSideBySide((s) => !s)}
+                      title={sideBySide ? "Switch to inline diff" : "Switch to side-by-side diff"}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-700/80 bg-[#09111f] hover:border-cyan-500/40 text-slate-200 text-[11px] transition cursor-pointer"
+                    >
+                      {sideBySide ? <AlignLeft className="w-3 h-3" /> : <Columns2 className="w-3 h-3" />}
+                      {sideBySide ? "Inline" : "Split"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadFix}
+                      title="Download fixed file"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-700/80 bg-[#09111f] hover:border-cyan-500/40 text-slate-200 text-[11px] transition cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" /> Fix
+                    </button>
+                    <button
+                      onClick={() => onApplyAndVerify(result.fixed_code)}
+                      disabled={verifying}
+                      className="rx-btn-emerald inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {verifying ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                      )}
+                      {verifying ? "Verifying..." : "Apply Fix & Re-Verify"}
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
-                  <div className="rounded-lg bg-[#09111f] border border-rose-500/25 p-2.5 overflow-x-auto">
-                    <div className="text-rose-400 font-sans font-semibold mb-1">Before</div>
-                    <pre className="text-slate-400 whitespace-pre">{originalCode}</pre>
-                  </div>
-                  <div className="rounded-lg bg-[#09111f] border border-emerald-500/30 p-2.5 overflow-x-auto">
-                    <div className="text-emerald-400 font-sans font-semibold mb-1">Proposed Fix</div>
-                    <pre className="text-emerald-200 whitespace-pre">{result.fixed_code}</pre>
-                  </div>
+                <div className="h-[220px] rounded-xl overflow-hidden border border-slate-800/90 bg-[#09111f]">
+                  <DiffEditor
+                    height="100%"
+                    language={result.language}
+                    original={originalCode}
+                    modified={result.fixed_code}
+                    theme="vs-dark"
+                    options={{
+                      readOnly: true,
+                      renderSideBySide: sideBySide,
+                      minimap: { enabled: false },
+                      fontSize: 12,
+                      fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      wordWrap: "on",
+                    }}
+                  />
                 </div>
               </div>
             )}

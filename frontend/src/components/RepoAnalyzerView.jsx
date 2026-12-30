@@ -9,6 +9,8 @@ import {
   Download,
   GitBranch,
   Package,
+  Copy,
+  Check,
 } from "lucide-react";
 import { analyzeRepoGitHub, analyzeRepoZip } from "../api/client";
 import LoadingState from "./LoadingState";
@@ -131,7 +133,7 @@ function gradeColor(grade) {
   return "bg-rose-500/15 text-rose-300 border-rose-500/35";
 }
 
-export default function RepoAnalyzerView({ onOpenFile }) {
+export default function RepoAnalyzerView({ onOpenFile, onNotify }) {
   const fileRef = useRef(null);
   const seqRef = useRef(0);
   const [githubUrl, setGithubUrl] = useState("");
@@ -140,6 +142,7 @@ export default function RepoAnalyzerView({ onOpenFile }) {
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
   const [depSvg, setDepSvg] = useState("");
+  const [copiedPr, setCopiedPr] = useState(false);
 
   const depMermaid = report?.dependency_mermaid || "";
   useEffect(() => {
@@ -191,6 +194,34 @@ export default function RepoAnalyzerView({ onOpenFile }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleCopyPrComment() {
+    if (!report) return;
+    const lines = [
+      `## ReviewerX Project Review — \`${report.name}\``,
+      `- **Composite Grade:** **${report.composite_grade.grade}** (${report.composite_grade.score}/100)`,
+      `- **Files Analyzed:** ${report.file_count} (${report.skipped_count} skipped)`,
+      `- **Totals:** ${report.total_errors} error(s), ${report.total_warnings} warning(s), ${report.circular_imports.length} circular import cycle(s)`,
+      ...(report.circular_imports.length > 0
+        ? [
+            "",
+            "### Circular Imports",
+            ...report.circular_imports.map((c) => `- \`${c.join(" -> ")}\``),
+          ]
+        : []),
+      "",
+      "| File | Lang | Err | Warn | Smells | Taint | Grade |",
+      "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+      ...report.files.map(
+        (f) =>
+          `| \`${f.path}\` | ${f.language.toUpperCase()} | ${f.error_count} | ${f.warning_count} | ${f.smell_count} | ${f.taint_count} | **${f.grade}** (${f.score}) |`
+      ),
+    ];
+    navigator.clipboard.writeText(lines.join("\n"));
+    setCopiedPr(true);
+    onNotify?.("Copied GitHub PR review summary (Markdown)!");
+    setTimeout(() => setCopiedPr(false), 1800);
   }
 
   function handleExportSvg() {
@@ -379,13 +410,22 @@ export default function RepoAnalyzerView({ onOpenFile }) {
                 <Network className="w-4 h-4 text-cyan-400" />
                 <span>Module Dependency Schematic — {report.name}</span>
               </div>
-              <button
-                onClick={handleExportSvg}
-                disabled={!depSvg}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 disabled:opacity-40 text-slate-200 text-xs cursor-pointer transition"
-              >
-                <Download className="w-3.5 h-3.5" /> Export SVG
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleCopyPrComment}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600/20 border border-indigo-500/35 hover:bg-indigo-600/30 text-indigo-200 text-xs cursor-pointer transition"
+                >
+                  {copiedPr ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedPr ? "Copied!" : "Copy PR Summary"}
+                </button>
+                <button
+                  onClick={handleExportSvg}
+                  disabled={!depSvg}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0f172a] border border-slate-800 hover:border-cyan-500/40 disabled:opacity-40 text-slate-200 text-xs cursor-pointer transition"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export SVG
+                </button>
+              </div>
             </div>
             <div className="p-4 bg-[#09111f] min-h-[200px] flex items-center justify-center overflow-x-auto">
               {depSvg ? (

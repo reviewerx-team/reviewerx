@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   Cpu,
+  Keyboard,
 } from "lucide-react";
 import {
   fetchHealth,
@@ -34,6 +35,7 @@ import QualityView from "./components/QualityView";
 import HistoryView from "./components/HistoryView";
 import AuthModal from "./components/AuthModal";
 import UnitTestsModal from "./components/UnitTestsModal";
+import ShortcutsModal from "./components/ShortcutsModal";
 import BugChat from "./components/BugChat";
 
 const DiagramStudio = lazy(() => import("./components/DiagramStudio"));
@@ -80,11 +82,20 @@ export default function App() {
   const [chatResetKey, setChatResetKey] = useState(0);
 
   const [showTests, setShowTests] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [toast, setToast] = useState(null);
   const [testData, setTestData] = useState(null);
   const [testLoading, setTestLoading] = useState(false);
   const [testError, setTestError] = useState("");
   const [exporting, setExporting] = useState(false);
   const reviewRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  function showToast(message, tone = "success") {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, tone });
+    toastTimerRef.current = setTimeout(() => setToast(null), 3400);
+  }
 
   useEffect(() => {
     fetchHealth()
@@ -212,8 +223,9 @@ export default function App() {
     }
     if (format === "md") {
       downloadMarkdownReport(result, code, deep);
+      showToast("Downloaded Markdown review report!");
     } else {
-      exportPdfReport(result, code, deep);
+      exportPdfReport(result, code, deep, showToast);
     }
   }
 
@@ -248,9 +260,31 @@ export default function App() {
 
   useEffect(() => {
     const onShortcut = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !showSplash) {
+      if (showSplash) return;
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         reviewRef.current?.();
+        return;
+      }
+      const target = e.target;
+      const inEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable ||
+          target.closest?.(".monaco-editor"));
+      if (inEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === "?") {
+        e.preventDefault();
+        setShowShortcuts((s) => !s);
+      } else if (["1", "2", "3", "4", "5"].includes(e.key)) {
+        const item = NAV_ITEMS[Number(e.key) - 1];
+        if (item) {
+          setActiveTab(item.id);
+          setMobileMenuOpen(false);
+        }
       }
     };
     window.addEventListener("keydown", onShortcut);
@@ -400,6 +434,22 @@ export default function App() {
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            setShowShortcuts(true);
+          }}
+          className="w-full inline-flex items-center justify-between px-3 py-2 rounded-xl border border-slate-800/80 bg-[#0b1120] hover:border-cyan-500/35 text-slate-400 hover:text-slate-200 text-xs transition cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Keyboard className="w-3.5 h-3.5" /> Shortcuts
+          </span>
+          <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">
+            ?
+          </kbd>
+        </button>
       </div>
     </>
   );
@@ -466,6 +516,22 @@ export default function App() {
           error={testError}
           onClose={() => setShowTests(false)}
         />
+      )}
+
+      {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-[80] px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md rx-fade-up ${
+            toast.tone === "error"
+              ? "border-rose-500/45 bg-rose-950/90 text-rose-100"
+              : "border-emerald-500/45 bg-[#081512]/95 text-emerald-100"
+          }`}
+        >
+          {toast.message}
+        </div>
       )}
 
       {/* Mobile Top Navbar */}
@@ -700,6 +766,7 @@ export default function App() {
           {activeTab === "repo" && (
             <Suspense fallback={<LoadingState variant="repo" className="rx-panel rounded-2xl" />}>
               <RepoAnalyzerView
+                onNotify={showToast}
                 onOpenFile={(lang, content, path, findings, meta) => {
                   setLanguage(lang);
                   setCode(content);

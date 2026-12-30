@@ -12,11 +12,11 @@ Instead of asking an LLM to guess bugs from raw code, ReviewerX runs real parser
 ## Phase-I Core & Phase-II Pillars
 
 - **Deterministic 4-Language Analysis:** Python (`python-ast` + Ruff), JavaScript (`node --check`), Java (`javac -Xlint:all`), and C++ (`g++ -Wall -Wextra -Wreturn-type -c -o /dev/null`).
-- **Grounded Hybrid AI & Fix Loop:** Cloud **Google Gemini** (`gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-4-hydrogen`) + optional env-only local **Ollama** (`OLLAMA_BASE_URL`), side-by-side diff preview, `Apply Fix & Re-Verify`, **Restore Original** undo, and grounded offline mentor chat fallback.
+- **Grounded Hybrid AI & Fix Loop:** Cloud **Google Gemini** (`gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-4-hydrogen`, `18s` per-call timeout + `ai_notice` fallback) + optional env-only local **Ollama** (`OLLAMA_BASE_URL`, see [OLLAMA_GUIDE.md](OLLAMA_GUIDE.md)), **Monaco `DiffEditor`** (side-by-side / inline + downloadable fix), `Apply Fix & Re-Verify`, **Restore Original** undo, and grounded offline mentor chat fallback.
 - **Pillar 1 — Visual Comprehension:** Smart **10-Diagram Selector** (5 Deterministic AST + 5 Hybrid Grounded Mermaid views with eligibility badges, zoom/pan, SVG/PNG export) + **Interactive Loop & Variable State Tracer** running in a disposable **browser Pyodide WASM Web Worker** (500-step / 3s cap).
-- **Pillar 2 — Deep Algorithmic, Security & Behavioral Verification:** Static **Big-O Time & Space Complexity** analyzer, **OWASP Security Taint-Flow Schematic** (`Source → Transform → Sink` + CWE mapping + Mermaid graph), **Bandit + Radon**, self-verified unit-test generator (with 1-shot syntax-repair retry & downloadable test files), and live **Before vs. After Pyodide test runner** (server-side runner disabled by default on public Render).
-- **Pillar 3 — Project-Scale Intelligence:** Safe in-memory **`.zip` upload** & allowlisted **public GitHub Repo/PR analyzer** (≤50 files, ≤5 MB uncompressed, zip-slip/symlink/SSRF blocked), DFS **circular-import detection**, **Module Dependency Schematic**, **Code Smell Detector**, and transparent **Composite A–F Quality Grade**.
-- **Pillar 4 — Validation, Export & Privacy:** Guest-first access + optional Supabase Auth/History/Analytics (with `emailRedirectTo`, inline resend confirmation, explicit `401`/`503` auth errors, and cross-user cache isolation), **Prism X** Figma-aligned dark UI (`SplashScreen`, live 4-stage `PipelineStepper`, laser scan, spotlight cards, `Ctrl+Enter` shortcut), enhanced **Markdown & HTML-escaped PDF export**, and a **60-snippet 4-language benchmark** with CSV export.
+- **Pillar 2 — Deep Algorithmic, Security & Behavioral Verification:** Static **Big-O Time & Space Complexity** analyzer, **OWASP Security Taint-Flow Schematic** (`Source → Transform → Sink` + CWE mapping + Mermaid graph), **Bandit + Radon**, self-verified unit-test generator (with 1-shot syntax-repair retry & downloadable test files), and live **Before vs. After browser test runners** for **Python (Pyodide WASM)** & **JavaScript (disposable Web Worker)** — server-side runner disabled by default on public Render.
+- **Pillar 3 — Project-Scale Intelligence:** Safe in-memory **`.zip` upload** & allowlisted **public GitHub Repo/PR analyzer** (≤50 files, ≤5 MB uncompressed, zip-slip/symlink/SSRF blocked), DFS **circular-import detection**, **Module Dependency Schematic**, **Copy PR Summary (.md)**, **Code Smell Detector**, Repo → Review handoff badge, and transparent **Composite A–F Quality Grade**.
+- **Pillar 4 — Validation, Export, CI & Privacy:** Guest-first access + optional Supabase Auth/History CRUD (search, language filter, pagination, delete, `findings.is_verified` sync), **API rate limiting**, **GitHub Actions CI** (`unittest` + `ruff` + `eslint` + `vite build` + Node worker/export tests), **Prism X** Figma-aligned dark UI (`SplashScreen`, `PipelineStepper`, `ShortcutsModal ?`, `1–5` / `Ctrl+Enter` / `Esc`, toasts), enhanced **Markdown & HTML-escaped PDF export**, and a **60-snippet 4-language benchmark** with CSV export.
 
 ## Local Setup (Windows PowerShell)
 
@@ -58,7 +58,8 @@ python tests/benchmark.py --export-csv results.csv
 | `POST` | `/api/analyze-repo/github` | Allowlisted public GitHub repo zipball / PR changed-files analysis |
 | `POST` | `/api/generate-tests` | AI edge-case unit test generator with deterministic syntax check & 1-shot repair retry |
 | `POST` | `/api/run-tests` | Resource-capped test runner (disabled on public Render; opt-in via `ENABLE_SERVER_TEST_RUNNER`) |
-| `GET` | `/api/history` | Authenticated user's reviews (`limit` 1–100), `top_mistakes`, and `quality_trend` |
+| `GET` | `/api/history` | Authenticated user's reviews (`limit`, `offset`, `language`, `q`), `top_mistakes`, and `quality_trend` |
+| `DELETE` | `/api/history/{review_id}` | Owner-scoped review deletion (`401`/`400`/`404` safe checks) |
 | `POST` | `/api/ask` | Contextual mentor chat with grounded deterministic offline fallback |
 
 ## Empirical Benchmark Results (60-Snippet Suite, Measured Dec 25, 2026)

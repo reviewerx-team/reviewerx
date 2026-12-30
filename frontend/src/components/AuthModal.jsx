@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Loader2, MailCheck } from "lucide-react";
 import { supabase } from "../api/supabase";
 import BrandLogo from "./BrandLogo";
@@ -46,6 +46,14 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
     const [error, setError] = useState("");
     const [info, setInfo] = useState("");
     const [showResend, setShowResend] = useState(false);
+
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [onClose]);
 
     function switchMode(nextMode) {
         setAuthMode(nextMode);
@@ -148,7 +156,12 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm p-4 rx-backdrop-in">
+        <div
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm p-4 rx-backdrop-in"
+        >
             <div className="w-full max-w-sm rounded-2xl rx-panel p-6 space-y-4 rx-modal-in">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">

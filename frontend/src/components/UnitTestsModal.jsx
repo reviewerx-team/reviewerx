@@ -15,7 +15,34 @@ import { runUnitTestsApi } from "../api/client";
 import LoadingState from "./LoadingState";
 
 const EXEC_TIMEOUT_MS = 5000;
+const JS_EXEC_TIMEOUT_MS = 3000;
 const LOAD_TIMEOUT_MS = 30000;
+
+function runInJsWorker(sourceCode, testCode) {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker("/jsTestRunner.worker.js");
+        const timer = setTimeout(() => {
+            worker.terminate();
+            reject(new Error("JavaScript test execution timed out after 3s. Worker terminated safely."));
+        }, JS_EXEC_TIMEOUT_MS);
+
+        worker.onmessage = (e) => {
+            clearTimeout(timer);
+            worker.terminate();
+            const msg = e.data || {};
+            if (msg.type === "result") resolve(msg.data);
+            else reject(new Error(msg.message || "JS test runner error."));
+        };
+
+        worker.onerror = (e) => {
+            clearTimeout(timer);
+            worker.terminate();
+            reject(new Error(e.message || "JavaScript worker crashed."));
+        };
+
+        worker.postMessage({ sourceCode, testCode });
+    });
+}
 
 function runInPyodide(workerRef, sourceCode, testCode, onStatus) {
     return new Promise((resolve, reject) => {
@@ -92,13 +119,18 @@ export default function UnitTestsModal({
     const [serverNotice, setServerNotice] = useState("");
 
     useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKey);
         return () => {
+            window.removeEventListener("keydown", onKey);
             if (workerRef.current) {
                 workerRef.current.terminate();
                 workerRef.current = null;
             }
         };
-    }, []);
+    }, [onClose]);
 
     function handleCopy() {
         if (!data?.test_code) return;
@@ -137,6 +169,15 @@ export default function UnitTestsModal({
                 setRunStatus("Running tests against current code...");
                 const aRes = await runInPyodide(workerRef, code, data.test_code, setRunStatus);
                 setAfterResult(aRes);
+            } else if (language === "javascript") {
+                if (previousCode && previousCode !== code) {
+                    setRunStatus("Running JS tests against Before (original) code...");
+                    const bRes = await runInJsWorker(previousCode, data.test_code);
+                    setBeforeResult(bRes);
+                }
+                setRunStatus("Running JS tests in disposable Web Worker...");
+                const aRes = await runInJsWorker(code, data.test_code);
+                setAfterResult(aRes);
             } else {
                 const res = await runUnitTestsApi(language, code, data.test_code);
                 if (!res.enabled) {
@@ -157,10 +198,17 @@ export default function UnitTestsModal({
         }
     }
 
-    const canRun = Boolean(data?.test_code) && (language === "python" || serverTestRunnerEnabled);
+    const canRun =
+        Boolean(data?.test_code) &&
+        (language === "python" || language === "javascript" || serverTestRunnerEnabled);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm p-4 rx-backdrop-in">
+        <div
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm p-4 rx-backdrop-in"
+        >
             <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl rx-panel overflow-hidden rx-modal-in">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-800/80 bg-[#080d1a]/75">
                     <div className="flex flex-wrap items-center gap-2">
@@ -226,9 +274,11 @@ export default function UnitTestsModal({
                                 <div className="text-xs text-slate-300">
                                     {language === "python"
                                         ? "Runs safely inside your browser (Pyodide WASM · 5s cap)"
-                                        : serverTestRunnerEnabled
-                                            ? "Runs inside isolated server runner (5s cap)"
-                                            : "Server execution is disabled on public Render (browser runner supports Python)."}
+                                        : language === "javascript"
+                                            ? "Runs safely inside a disposable browser Web Worker (Jest/assert shim · 3s cap)"
+                                            : serverTestRunnerEnabled
+                                                ? "Runs inside isolated server runner (5s cap)"
+                                                : "Server execution is disabled on public Render (browser runner supports Python & JavaScript)."}
                                 </div>
                                 <button
                                     onClick={handleRunTests}

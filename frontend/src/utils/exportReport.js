@@ -78,7 +78,7 @@ export function downloadMarkdownReport(result, code, deep = null) {
     URL.revokeObjectURL(url);
 }
 
-export function exportPdfReport(result, code, deep = null) {
+export function exportPdfReport(result, code, deep = null, onNotify = null) {
     if (!result) return;
     const grade = deep?.composite_grade;
     const complexity = deep?.complexity;
@@ -227,7 +227,9 @@ export function exportPdfReport(result, code, deep = null) {
 
     const win = window.open("", "_blank");
     if (!win) {
-        alert("Please allow pop-ups to export the PDF report.");
+        const msg = "Please allow pop-ups in your browser to export the PDF report.";
+        if (onNotify) onNotify(msg, "error");
+        else alert(msg);
         return;
     }
     win.document.write(html);

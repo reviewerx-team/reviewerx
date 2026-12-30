@@ -48,3 +48,5 @@ jobs:
         run: npm run build
       - name: Export report unit tests
         run: node tests/exportReport.test.mjs
+      - name: JS sandbox test runner unit tests
+        run: node tests/jsRunner.test.mjs
