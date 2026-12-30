@@ -85,6 +85,7 @@ def review_code(
     ai_enabled = False
     ai_summary = None
     ai_model = None
+    ai_notice = None
     fixed_code = None
 
     if request.use_ai and findings:
@@ -95,6 +96,10 @@ def review_code(
             mode=request.mode,
             provider=request.provider,
         )
+        if not ai_enabled:
+            ai_notice = (
+                "AI explanations are temporarily unavailable — showing deterministic static diagnostics only."
+            )
 
     error_count = sum(1 for f in findings if f.severity == "error")
     warning_count = sum(1 for f in findings if f.severity == "warning")
@@ -120,6 +125,7 @@ def review_code(
         ai_enabled=ai_enabled,
         ai_summary=ai_summary,
         ai_model=ai_model,
+        ai_notice=ai_notice,
         fixed_code=fixed_code,
     )
 

@@ -16,7 +16,7 @@ Instead of asking an LLM to guess bugs from raw code, ReviewerX runs real parser
 - **Pillar 1 — Visual Comprehension:** Smart **10-Diagram Selector** (5 Deterministic AST + 5 Hybrid Grounded Mermaid views with eligibility badges, zoom/pan, SVG/PNG export) + **Interactive Loop & Variable State Tracer** running in a disposable **browser Pyodide WASM Web Worker** (500-step / 3s cap).
 - **Pillar 2 — Deep Algorithmic, Security & Behavioral Verification:** Static **Big-O Time & Space Complexity** analyzer, **OWASP Security Taint-Flow Schematic** (`Source → Transform → Sink` + CWE mapping + Mermaid graph), **Bandit + Radon**, self-verified unit-test generator (with 1-shot syntax-repair retry & downloadable test files), and live **Before vs. After Pyodide test runner** (server-side runner disabled by default on public Render).
 - **Pillar 3 — Project-Scale Intelligence:** Safe in-memory **`.zip` upload** & allowlisted **public GitHub Repo/PR analyzer** (≤50 files, ≤5 MB uncompressed, zip-slip/symlink/SSRF blocked), DFS **circular-import detection**, **Module Dependency Schematic**, **Code Smell Detector**, and transparent **Composite A–F Quality Grade**.
-- **Pillar 4 — Validation, Export & Privacy:** Guest-first access + optional Supabase Auth/History/Analytics, enhanced **Markdown & HTML-escaped PDF export** (Composite Grade, Big-O, OWASP taint flows, smells, findings, code), and a **60-snippet 4-language benchmark** with CSV export.
+- **Pillar 4 — Validation, Export & Privacy:** Guest-first access + optional Supabase Auth/History/Analytics (with `emailRedirectTo`, inline resend confirmation, explicit `401`/`503` auth errors, and cross-user cache isolation), **Prism X** Figma-aligned dark UI (`SplashScreen`, live 4-stage `PipelineStepper`, laser scan, spotlight cards, `Ctrl+Enter` shortcut), enhanced **Markdown & HTML-escaped PDF export**, and a **60-snippet 4-language benchmark** with CSV export.
 
 ## Local Setup (Windows PowerShell)
 
@@ -26,7 +26,7 @@ cd backend
 .\venv\Scripts\activate
 python -m uvicorn main:app --reload --port 8000
 ```
-`backend/.env` keys: `DATABASE_URL`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Optional: `ALLOWED_ORIGINS`, `GEMINI_MODEL`, `LLM_PROVIDER` (`gemini`|`ollama`), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `GITHUB_TOKEN`, `ENABLE_SERVER_TEST_RUNNER` (`false` by default).
+`backend/.env` keys: `DATABASE_URL`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Optional: `ALLOWED_ORIGINS`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS` (default `18000` ms), `LLM_PROVIDER` (`gemini`|`ollama`), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `GITHUB_TOKEN`, `ENABLE_SERVER_TEST_RUNNER` (`false` by default).
 
 ### Frontend
 ```powershell
@@ -48,8 +48,8 @@ python tests/benchmark.py --export-csv results.csv
 
 | Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
-| `GET` | `/health` | Status, DB connectivity, provider flags, `server_test_runner_enabled`, tool availability |
-| `POST` | `/api/review` | Deterministic analysis + optional grounded AI explanation/fix (saves to DB when signed in) |
+| `GET` | `/health` | Status, DB connectivity, `auth_configured`, provider flags, `server_test_runner_enabled`, tool availability |
+| `POST` | `/api/review` | Deterministic analysis + optional grounded AI explanation/fix with `ai_notice` fallback (saves to DB when signed in) |
 | `POST` | `/api/verify` | Deterministic re-check comparing original vs. patched code |
 | `POST` | `/api/quality` | Bandit + Radon metrics (Python) or heuristic estimate (JS/Java/C++) |
 | `POST` | `/api/analyze-deep` | Unified quality, Big-O complexity, OWASP taint-flow schematic, smells, and A–F grade |

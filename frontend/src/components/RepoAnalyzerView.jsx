@@ -434,7 +434,15 @@ export default function RepoAnalyzerView({ onOpenFile }) {
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <button
-                          onClick={() => f.content != null && onOpenFile?.(f.language, f.content, f.path, f.findings)}
+                          onClick={() =>
+                            f.content != null &&
+                            onOpenFile?.(f.language, f.content, f.path, f.findings, {
+                              grade: f.grade,
+                              score: f.score,
+                              taintCount: f.taint_count ?? 0,
+                              smellCount: f.smell_count ?? 0,
+                            })
+                          }
                           disabled={f.content == null}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 disabled:opacity-40 text-blue-200 border border-blue-500/35 cursor-pointer transition"
                         >

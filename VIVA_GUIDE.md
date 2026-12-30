@@ -10,9 +10,10 @@
 
 1. Open `https://reviewerx.onrender.com/health` in a browser tab so Render's free tier wakes up and confirms:
    - `"database_connected": true`
+   - `"auth_configured": true`
    - `"ai_configured": true`
    - All 7 tools `true` (`python`, `ruff`, `radon`, `bandit`, `node`, `javac`, `g++`).
-2. Open `https://reviewerx.vercel.app` and verify the sidebar shows the green dot **`● Analysis engine ready`**.
+2. Open `https://reviewerx.vercel.app`, notice the **Prism X** `SplashScreen` (click the top-left **ReviewerX** logo anytime to replay it!), and verify the sidebar shows the green dot **`● Analysis engine ready`**.
 3. Sign in with your demo account beforehand so the **History** tab & analytics charts already have saved reviews (guest runs intentionally do not write to Supabase).
 4. Optional offline backup: if presenting on a local laptop with Ollama installed, set `OLLAMA_BASE_URL=http://127.0.0.1:11434` and `OLLAMA_MODEL=qwen2.5-coder:7b` in `backend/.env` so the sidebar **Ollama** toggle unlocks.
 
@@ -35,7 +36,7 @@
 4. **Minute 3:30–4:30 — Pillar 3: Repo Analyzer & Circular-Import Schematic**
    - Open **Repo Analyzer** → click **Try Sample Project (Circular Import)**.
    - Show **`3` files analyzed**, **`1` Circular Import (`app.py → utils.py → app.py`)**, the red dashed **Module Dependency Schematic**, and **Composite Grade `C (63/100)`**.
-   - Click **Open** on `db.py` to jump straight back into **Code Review Studio** with findings preloaded.
+   - Click **Open** on `db.py` to jump straight back into **Code Review Studio** showing the Repo Analyzer context card (**Grade**, **OWASP taint flow count**, **Code Smells**, and **Inspect in Code Quality →** button).
 5. **Minute 4:30–5:30 — SaaS Depth, Export & Mentor Chat**
    - Click **Ask ReviewerX Mentor** with one quick prompt.
    - Click **PDF** or **.MD** to export the report containing **Composite Grade**, **Big-O**, **OWASP Taint Flows**, **Code Smells**, findings, and code.

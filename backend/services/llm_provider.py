@@ -70,6 +70,17 @@ def resolve_provider(requested: Optional[str] = None) -> tuple[str, Optional[str
     return chosen, None
 
 
+def _build_gemini_client(api_key: str) -> genai.Client:
+    try:
+        timeout_ms = max(3000, min(60000, int(os.getenv("GEMINI_TIMEOUT_MS", "18000"))))
+    except ValueError:
+        timeout_ms = 18000
+    try:
+        return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout_ms))
+    except TypeError:
+        return genai.Client(api_key=api_key)
+
+
 def _generate_with_gemini(
     prompt: str,
     json_mode: bool,
@@ -79,7 +90,7 @@ def _generate_with_gemini(
     if not api_key:
         return None, None, "GEMINI_API_KEY is not configured."
 
-    client = genai.Client(api_key=api_key)
+    client = _build_gemini_client(api_key)
     config_kwargs: dict[str, Any] = {"temperature": temperature}
     if json_mode:
         config_kwargs["response_mime_type"] = "application/json"

@@ -112,6 +112,7 @@ class ReviewResponse(BaseModel):
     ai_enabled: bool = False
     ai_summary: Optional[str] = None
     ai_model: Optional[str] = None
+    ai_notice: Optional[str] = None
     fixed_code: Optional[str] = None
     disclaimer: str = (
         "Findings are based on parser, compiler, or static-analysis evidence. "

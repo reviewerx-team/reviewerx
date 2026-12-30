@@ -71,6 +71,7 @@ export default function App() {
   const [llmProvider, setLlmProvider] = useState("gemini");
   const [result, setResult] = useState(null);
   const [verifyResult, setVerifyResult] = useState(null);
+  const [repoContext, setRepoContext] = useState(null);
   const [undoSnapshot, setUndoSnapshot] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -126,6 +127,7 @@ export default function App() {
     setFileName("");
     setResult(null);
     setVerifyResult(null);
+    setRepoContext(null);
     setUndoSnapshot(null);
     setError("");
     setChatResetKey((k) => k + 1);
@@ -137,6 +139,7 @@ export default function App() {
     setFileName(uploadedName);
     setResult(null);
     setVerifyResult(null);
+    setRepoContext(null);
     setUndoSnapshot(null);
     setError("");
     setChatResetKey((k) => k + 1);
@@ -146,6 +149,7 @@ export default function App() {
     setLoading(true);
     setError("");
     setVerifyResult(null);
+    setRepoContext(null);
     setUndoSnapshot(null);
     try {
       const data = await submitCodeReview(language, code, mode, useAi, activeProvider);
@@ -631,12 +635,14 @@ export default function App() {
                 <ResultsPanel
                   result={result}
                   verifyResult={verifyResult}
+                  repoContext={repoContext}
                   originalCode={code}
                   error={error}
                   loading={loading}
                   verifying={verifying}
                   canUndo={Boolean(undoSnapshot)}
                   onRestoreOriginal={handleRestoreOriginal}
+                  onOpenQuality={() => switchTab("quality")}
                   onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
                   onApplyAndVerify={handleApplyAndVerify}
                 />
@@ -662,6 +668,7 @@ export default function App() {
                 setFileName("security_demo.py");
                 setResult(null);
                 setVerifyResult(null);
+                setRepoContext(null);
                 setUndoSnapshot(null);
                 setError("");
                 setChatResetKey((k) => k + 1);
@@ -681,6 +688,7 @@ export default function App() {
                   setFileName("loop_demo.py");
                   setResult(null);
                   setVerifyResult(null);
+                  setRepoContext(null);
                   setUndoSnapshot(null);
                   setError("");
                   setChatResetKey((k) => k + 1);
@@ -692,11 +700,12 @@ export default function App() {
           {activeTab === "repo" && (
             <Suspense fallback={<LoadingState variant="repo" className="rx-panel rounded-2xl" />}>
               <RepoAnalyzerView
-                onOpenFile={(lang, content, path, findings) => {
+                onOpenFile={(lang, content, path, findings, meta) => {
                   setLanguage(lang);
                   setCode(content);
                   setFileName(path);
                   setVerifyResult(null);
+                  setRepoContext(meta || null);
                   setUndoSnapshot(null);
                   setError("");
                   setChatResetKey((k) => k + 1);
@@ -731,6 +740,7 @@ export default function App() {
                 setFileName("");
                 setResult(null);
                 setVerifyResult(null);
+                setRepoContext(null);
                 setUndoSnapshot(null);
                 setError("");
                 setChatResetKey((k) => k + 1);

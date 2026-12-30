@@ -5,7 +5,7 @@
 **Repository:** `https://github.com/reviewerx-team/reviewerx.git`  
 **Live Frontend:** `https://reviewerx.vercel.app`  
 **Live Backend:** `https://reviewerx.onrender.com`  
-**Last Synced With Codebase:** December 25, 2026 (Phase 2E)
+**Last Synced With Codebase:** December 30, 2026 (P0 Hardening & Prism X UI)
 
 ---
 
@@ -42,9 +42,9 @@ ReviewerX follows an **evidence-first** pipeline (`Detect → Explain → Fix �
 - `tests/benchmark.py` — 60-snippet 4-language benchmark with `--export-csv`.
 
 ### Frontend (`frontend/`)
-- `public/`: `favicon.svg`, `pyodideTracer.worker.js`, `pyodideTestRunner.worker.js`
+- `public/`: `favicon.svg` (Prism X), `pyodideTracer.worker.js`, `pyodideTestRunner.worker.js` (`def test_*`, `class Test*:`, and `unittest.TestCase` discovery)
 - `src/`: `App.jsx`, `main.jsx`, `index.css`, `api/client.js`, `api/supabase.js`, `utils/exportReport.js`
-- `src/components/`: `CodeEditor.jsx`, `ResultsPanel.jsx`, `QualityView.jsx`, `DiagramStudio.jsx` (lazy), `LoopTracerPanel.jsx`, `RepoAnalyzerView.jsx` (lazy), `UnitTestsModal.jsx`, `HistoryView.jsx`, `BugChat.jsx`, `AuthModal.jsx`
+- `src/components/`: `BrandLogo.jsx`, `LoadingState.jsx`, `SplashScreen.jsx`, `PipelineStepper.jsx`, `CodeEditor.jsx`, `ResultsPanel.jsx`, `QualityView.jsx`, `DiagramStudio.jsx` (lazy), `LoopTracerPanel.jsx`, `RepoAnalyzerView.jsx` (lazy), `UnitTestsModal.jsx`, `HistoryView.jsx`, `BugChat.jsx`, `AuthModal.jsx`
 
 ---
 
@@ -52,7 +52,8 @@ ReviewerX follows an **evidence-first** pipeline (`Detect → Explain → Fix �
 
 - **Subprocess isolation (`runner.py`):** `TemporaryDirectory(prefix="reviewerx_")`, `shell=False`, `encoding="utf-8"`, `errors="replace"`, strict timeouts, Windows 8.3 & POSIX temp-path stripping.
 - **ZIP ingestion (`repo_analyzer.py`):** Pure in-memory `zipfile.ZipFile` (no `extractall()`), ≤50 files, ≤5 MB uncompressed, ≤200 KB/file, ≤10 MB upload, zip-slip (`..`/abs/drive) & symlink & null-byte binary rejection, `node_modules`/`venv`/`.git`/`dist`/`build` skipped, `25s` analysis budget.
-- **GitHub import SSRF defense (`repo_analyzer.py`):** Regex-restricted URL parsing + outbound redirect-checked allowlist (`api.github.com`, `codeload.github.com`, `raw.githubusercontent.com` only, HTTPS only).
+- **GitHub import SSRF defense (`repo_analyzer.py`):** Regex-restricted URL parsing + explicit `".."` segment rejection + outbound redirect-checked allowlist (`api.github.com`, `codeload.github.com`, `raw.githubusercontent.com` only, HTTPS only).
+- **Input & Auth hardening (`schemas.py`, `auth.py`, `main.py`):** Rejects blank/whitespace-only inputs with `HTTP 422`; `/health` reports `auth_configured`; `GET /api/history` returns explicit `503`/`401` on misconfigured or invalid Bearer tokens instead of silent empty results; `llm_provider.py` enforces per-call `GEMINI_TIMEOUT_MS` (`18000` ms default) and surfaces `ai_notice` on fallback.
 - **Ollama SSRF defense (`llm_provider.py`):** `OLLAMA_BASE_URL` read exclusively from server env vars (HTTP/HTTPS only); UI toggle enabled only when `/health` advertises `ollama_configured: true`.
 - **Mermaid XSS & export safety:** `securityLevel: "strict"`, `htmlLabels: false` (prevents tainted canvas on SVG→PNG export), strict label sanitization.
 - **Report export safety (`exportReport.js`):** HTML-escapes `& < > " '` in printable PDF HTML and uses dynamic tilde fences for Markdown.
@@ -85,4 +86,7 @@ Includes syntax/compile/lint issues + OWASP taint/security flaws (8 buggy + 7 cl
 | **Phase 2B** | `5104d0f` | Smart 10-Diagram Selector (`diagram_engine.py`), Mermaid Studio (`SVG`/`PNG`, zoom/pan), Pyodide WASM Loop Tracer |
 | **Phase 2C** | `4badffb` | Big-O analyzer, OWASP Taint-Flow schematic, `/api/analyze-deep`, Pyodide test runner + Before/After badges, syntax check + 1-shot repair retry |
 | **Phase 2D** | `33845d6` | Multi-file `.zip` & public GitHub repo/PR analyzer, DFS circular-import schematic, code smells & composite A–F grade |
-| **Phase 2E** | *(staging)* | 60-snippet 4-language benchmark (`32/32`, `0/28` FP) with CSV export, enhanced PDF/MD export, `README.md`, `BLUEPRINT.md`, `VIVA_GUIDE.md` |
+| **Phase 2E** | `a09a174` | 60-snippet 4-language benchmark (`32/32`, `0/28` FP) with CSV export, enhanced PDF/MD export, `README.md`, `BLUEPRINT.md`, `VIVA_GUIDE.md` |
+| **Prism X Brand & UI Redesign** | `5e14171`, `a0ffcc0` | Prism X logo & favicon, Figma dark design tokens, living aurora backdrop, replayable `SplashScreen`, orbital `LoadingState`, live `PipelineStepper`, editor laser scan, spotlight cards, `Ctrl+Enter` shortcut |
+| **Auth, History & Full QA Fixes** | `f46de01`, `f5a6bd0`, `659c2a7` | `emailRedirectTo` + resend confirmation UX, `auth_configured` + explicit `401`/`503`, cross-user History cache isolation, Pyodide `Test*` + `unittest.TestCase` discovery, `422` whitespace validation, `javac` `20s` timeout, GitHub `..` guard |
+| **P0 Polish & Hardening** | *(current)* | Compatible version bounds in `requirements.txt`, Gemini per-call `GEMINI_TIMEOUT_MS` (`18s`) + `ai_notice` banner, Repo → Review handoff card with Grade/OWASP/Smells & `Inspect in Code Quality →` CTA, synced docs |
