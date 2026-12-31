@@ -132,46 +132,51 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify, theme = "dark" 
   const [copiedPr, setCopiedPr] = useState(false);
 
   const depMermaid = report?.dependency_mermaid || "";
+  const crossTaintMermaid = report?.cross_file_taint_mermaid || "";
   useEffect(() => {
-    if (!depMermaid) {
-      const id = setTimeout(() => setDepSvg(""), 0);
+    if (!depMermaid && !crossTaintMermaid) {
+      const id = setTimeout(() => {
+        setDepSvg("");
+        setCrossTaintSvg("");
+      }, 0);
       return () => clearTimeout(id);
     }
     let cancelled = false;
     const seq = ++seqRef.current;
+    const tseq = ++taintSeqRef.current;
     getThemedMermaid(theme)
-      .then((m) => m.render(`rx-dep-${seq}`, depMermaid))
-      .then(({ svg }) => {
-        if (!cancelled) setDepSvg(svg);
+      .then(async (m) => {
+        if (depMermaid) {
+          try {
+            const { svg } = await m.render(`rx-dep-${seq}`, depMermaid);
+            if (!cancelled) setDepSvg(svg);
+          } catch {
+            if (!cancelled) setDepSvg("");
+          }
+        } else if (!cancelled) {
+          setDepSvg("");
+        }
+        if (crossTaintMermaid) {
+          try {
+            const { svg } = await m.render(`rx-xtaint-${tseq}`, crossTaintMermaid);
+            if (!cancelled) setCrossTaintSvg(svg);
+          } catch {
+            if (!cancelled) setCrossTaintSvg("");
+          }
+        } else if (!cancelled) {
+          setCrossTaintSvg("");
+        }
       })
       .catch(() => {
-        if (!cancelled) setDepSvg("");
+        if (!cancelled) {
+          setDepSvg("");
+          setCrossTaintSvg("");
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [depMermaid, theme]);
-
-  const crossTaintMermaid = report?.cross_file_taint_mermaid || "";
-  useEffect(() => {
-    if (!crossTaintMermaid) {
-      const id = setTimeout(() => setCrossTaintSvg(""), 0);
-      return () => clearTimeout(id);
-    }
-    let cancelled = false;
-    const seq = ++taintSeqRef.current;
-    getThemedMermaid(theme)
-      .then((m) => m.render(`rx-xtaint-${seq}`, crossTaintMermaid))
-      .then(({ svg }) => {
-        if (!cancelled) setCrossTaintSvg(svg);
-      })
-      .catch(() => {
-        if (!cancelled) setCrossTaintSvg("");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [crossTaintMermaid, theme]);
+  }, [depMermaid, crossTaintMermaid, theme]);
 
   async function runZip(file) {
     if (!file) return;
@@ -502,31 +507,31 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify, theme = "dark" 
               <table className="w-full text-xs">
                 <thead className="bg-[#09111f] font-mono text-[10px] uppercase tracking-wider text-slate-400 text-left">
                   <tr>
-                    <th className="py-2.5 px-4 font-medium">File</th>
-                    <th className="py-2.5 px-3 font-medium">Lang</th>
-                    <th className="py-2.5 px-3 font-medium">Err</th>
-                    <th className="py-2.5 px-3 font-medium">Warn</th>
-                    <th className="py-2.5 px-3 font-medium">Smells</th>
-                    <th className="py-2.5 px-3 font-medium">Taint</th>
-                    <th className="py-2.5 px-3 font-medium">Grade</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Action</th>
+                    <th className="py-2.5 px-3 font-medium">File</th>
+                    <th className="py-2.5 px-2 font-medium">Lang</th>
+                    <th className="py-2.5 px-2 font-medium">Err</th>
+                    <th className="py-2.5 px-2 font-medium">Warn</th>
+                    <th className="py-2.5 px-2 font-medium">Smells</th>
+                    <th className="py-2.5 px-2 font-medium">Taint</th>
+                    <th className="py-2.5 px-2 font-medium">Grade</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {report.files.map((f) => (
                     <tr key={f.path} className="hover:bg-cyan-500/[0.04] transition-colors">
-                      <td className="py-2.5 px-4 font-mono text-slate-200">{f.path}</td>
-                      <td className="py-2.5 px-3 font-mono uppercase text-slate-400">{f.language}</td>
-                      <td className="py-2.5 px-3 font-mono text-rose-300">{f.error_count}</td>
-                      <td className="py-2.5 px-3 font-mono text-amber-300">{f.warning_count}</td>
-                      <td className="py-2.5 px-3 font-mono text-indigo-300">{f.smell_count}</td>
-                      <td className="py-2.5 px-3 font-mono text-cyan-300">{f.taint_count}</td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-3 font-mono text-slate-200">{f.path}</td>
+                      <td className="py-2.5 px-2 font-mono uppercase text-slate-400">{f.language}</td>
+                      <td className="py-2.5 px-2 font-mono text-rose-300">{f.error_count}</td>
+                      <td className="py-2.5 px-2 font-mono text-amber-300">{f.warning_count}</td>
+                      <td className="py-2.5 px-2 font-mono text-indigo-300">{f.smell_count}</td>
+                      <td className="py-2.5 px-2 font-mono text-cyan-300">{f.taint_count}</td>
+                      <td className="py-2.5 px-2 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded-md border font-mono font-bold ${gradeColor(f.grade)}`}>
                           {f.grade} ({f.score})
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <button
                           onClick={() =>
                             f.content != null &&

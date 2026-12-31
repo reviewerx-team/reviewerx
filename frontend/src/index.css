@@ -706,6 +706,7 @@ html[data-theme="light"] .bg-\[\#050811\]\/90 {
 
 html[data-theme="light"] .bg-\[\#080d1a\],
 html[data-theme="light"] .bg-\[\#080d1a\]\/70,
+html[data-theme="light"] .bg-\[\#080d1a\]\/80,
 html[data-theme="light"] .bg-\[\#080d1a\]\/92 {
   background-color: rgba(255, 255, 255, 0.94) !important;
 }
@@ -713,9 +714,12 @@ html[data-theme="light"] .bg-\[\#080d1a\]\/92 {
 html[data-theme="light"] .bg-\[\#0b1120\],
 html[data-theme="light"] .bg-\[\#0b1120\]\/90,
 html[data-theme="light"] .bg-\[\#09111f\],
+html[data-theme="light"] .bg-\[\#09111f\]\/55,
+html[data-theme="light"] .bg-\[\#09111f\]\/65,
 html[data-theme="light"] .bg-\[\#09111f\]\/90,
 html[data-theme="light"] .bg-\[\#0f172a\],
 html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] .bg-slate-900\/70,
 html[data-theme="light"] .bg-slate-900\/80 {
   background-color: #f8fafc !important;
 }
@@ -781,6 +785,7 @@ html[data-theme="light"] .text-indigo-400 {
   color: #4338ca !important;
 }
 
+html[data-theme="light"] .text-blue-100,
 html[data-theme="light"] .text-blue-200,
 html[data-theme="light"] .text-blue-300,
 html[data-theme="light"] .text-blue-400 {

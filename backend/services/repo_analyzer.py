@@ -296,11 +296,12 @@ def _build_cross_taint_mermaid(cross_flows: list[dict[str, Any]]) -> str:
     for i, fl in enumerate(cross_flows[:8]):
         sid = f"XSRC{i}"
         kid = f"XSNK{i}"
-        src_lbl = _safe_label(f"{fl['source_file']}:{fl['source_line']} ({fl['source']})", 40)
-        snk_lbl = _safe_label(f"{fl['sink_file']}:{fl['sink_line']} {fl['sink_func']}() -> {fl['cwe']}", 44)
+        src_lbl = _safe_label(f"{fl['source_file']}:{fl['source_line']} ({fl['source']})", 36)
+        snk_lbl = _safe_label(f"{fl['sink_file']}:{fl['sink_line']} {fl['sink_func']} ({fl['cwe']})", 42)
+        param_lbl = _safe_label(str(fl["sink_param"]), 18)
         lines.append(f'    {sid}["{src_lbl}"]:::src')
         lines.append(f'    {kid}["{snk_lbl}"]:::snk')
-        lines.append(f'    {sid} -->|"arg → {fl["sink_param"]}"| {kid}')
+        lines.append(f'    {sid} -->|"arg to {param_lbl}"| {kid}')
     return "\n".join(lines)
 
 
