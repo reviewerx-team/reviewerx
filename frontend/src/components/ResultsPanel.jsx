@@ -31,6 +31,7 @@ export default function ResultsPanel({
   onOpenQuality,
   onSelectLine,
   onApplyAndVerify,
+  isSignedIn = false,
   theme = "dark",
 }) {
   const [sideBySide, setSideBySide] = useState(false);
@@ -78,6 +79,27 @@ export default function ResultsPanel({
               AST Verified
             </span>
           )}
+          {result && !loading && isSignedIn && result.review_id && (
+            <span
+              title={`Saved to private history (${result.review_id})`}
+              className="rx-pop-in font-mono uppercase text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
+            >
+              Saved to History
+            </span>
+          )}
+          {result &&
+            !loading &&
+            !verifyResult &&
+            isSignedIn &&
+            !result.review_id &&
+            !result.disclaimer?.startsWith("Pre-loaded") && (
+              <span
+                title="Session may have expired; sign out and back in to save reviews to History."
+                className="rx-pop-in font-mono uppercase text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/35"
+              >
+                Not Saved
+              </span>
+            )}
         </div>
       </div>
 

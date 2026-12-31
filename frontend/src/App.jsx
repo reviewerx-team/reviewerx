@@ -76,8 +76,18 @@ export default function App() {
   const [healthChecked, setHealthChecked] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [user, setUser] = useState(null);
-  const [showAuth, setShowAuth] = useState(false);
-  const [authMode, setAuthMode] = useState("signin");
+  const [showAuth, setShowAuth] = useState(() =>
+    typeof window !== "undefined" &&
+    (window.location.hash.includes("type=recovery") ||
+      window.location.search.includes("type=recovery"))
+  );
+  const [authMode, setAuthMode] = useState(() =>
+    typeof window !== "undefined" &&
+    (window.location.hash.includes("type=recovery") ||
+      window.location.search.includes("type=recovery"))
+      ? "reset"
+      : "signin"
+  );
   const [language, setLanguage] = useState("python");
   const [code, setCode] = useState(SAMPLE_SNIPPETS.python);
   const [fileName, setFileName] = useState("");
@@ -538,7 +548,13 @@ export default function App() {
 
       {showAuth && (
         <AuthModal
+          key={authMode}
           initialMode={authMode}
+          onPasswordResetDone={() => {
+            if (window.location.hash || window.location.search.includes("type=recovery")) {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+          }}
           onClose={() => {
             setShowAuth(false);
             setAuthMode("signin");
@@ -760,6 +776,7 @@ export default function App() {
                   onOpenQuality={() => switchTab("quality")}
                   onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
                   onApplyAndVerify={handleApplyAndVerify}
+                  isSignedIn={Boolean(user)}
                   theme={theme}
                 />
               </div>

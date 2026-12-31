@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { X, Loader2, MailCheck } from "lucide-react";
+import { X, Loader2, MailCheck, Eye, EyeOff } from "lucide-react";
 import { supabase } from "../api/supabase";
 import BrandLogo from "./BrandLogo";
 
-function formatAuthError(err) {
+function formatAuthError(err, authMode = "signin") {
     const raw = String(err?.message || "Authentication failed.");
     const lower = raw.toLowerCase();
     if (lower.includes("email not confirmed")) {
@@ -14,10 +14,17 @@ function formatAuthError(err) {
         };
     }
     if (lower.includes("only request this after") || lower.includes("rate limit")) {
+        if (authMode === "forgot") {
+            return {
+                message:
+                    "Email rate limit reached. Supabase's free built-in mail server allows only a few emails per hour. Check your Spam/Promotions folder or wait before requesting another reset link.",
+                needsConfirmation: false,
+            };
+        }
         return {
             message:
-                "Email rate limit reached — Supabase already sent a confirmation link recently. Please check your inbox (and Spam/Promotions folder) or wait a minute before trying again.",
-            needsConfirmation: true,
+                "Email rate limit reached — Supabase already sent a link recently. Please check your inbox (and Spam/Promotions folder) or wait a minute before trying again.",
+            needsConfirmation: authMode === "signup" || authMode === "signin",
         };
     }
     if (lower.includes("user already registered")) {
@@ -29,23 +36,32 @@ function formatAuthError(err) {
     }
     if (lower.includes("invalid login credentials")) {
         return {
-            message: "Incorrect email or password. Please double-check both and try again.",
+            message: "Incorrect email or password. Double-check both (and confirm you signed up with this exact email).",
+            needsConfirmation: false,
+        };
+    }
+    if (lower.includes("same password") || lower.includes("different from the old")) {
+        return {
+            message: "New password must be different from your previous password.",
             needsConfirmation: false,
         };
     }
     return { message: raw, needsConfirmation: false };
 }
 
-export default function AuthModal({ initialMode = "signin", onClose }) {
+export default function AuthModal({ initialMode = "signin", onClose, onPasswordResetDone }) {
     // Modes: "signin" | "signup" | "forgot" | "reset"
     const [authMode, setAuthMode] = useState(initialMode);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [resending, setResending] = useState(false);
     const [error, setError] = useState("");
     const [info, setInfo] = useState("");
     const [showResend, setShowResend] = useState(false);
+    const [resetSubmittedFor, setResetSubmittedFor] = useState("");
 
     useEffect(() => {
         const onKey = (e) => {
@@ -60,10 +76,12 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
         setError("");
         setInfo("");
         setShowResend(false);
+        setResetSubmittedFor("");
+        setConfirmPassword("");
     }
 
     async function handleResendConfirmation() {
-        const cleanEmail = email.trim();
+        const cleanEmail = email.trim().toLowerCase();
         if (!supabase || !cleanEmail || resending) return;
         setResending(true);
         setError("");
@@ -72,7 +90,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
             const { error: err } = await supabase.auth.resend({
                 type: "signup",
                 email: cleanEmail,
-                options: { emailRedirectTo: window.location.origin },
+                options: { emailRedirectTo: `${window.location.origin}/` },
             });
             if (err) throw err;
             setInfo(
@@ -80,7 +98,7 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
             );
             setShowResend(false);
         } catch (err) {
-            const formatted = formatAuthError(err);
+            const formatted = formatAuthError(err, authMode);
             setError(formatted.message);
         } finally {
             setResending(false);
@@ -94,18 +112,19 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
             return;
         }
 
-        const cleanEmail = email.trim();
+        const cleanEmail = email.trim().toLowerCase();
         setLoading(true);
         setError("");
         setInfo("");
         setShowResend(false);
+        setResetSubmittedFor("");
 
         try {
             if (authMode === "signup") {
                 const { data, error: err } = await supabase.auth.signUp({
                     email: cleanEmail,
                     password,
-                    options: { emailRedirectTo: window.location.origin },
+                    options: { emailRedirectTo: `${window.location.origin}/` },
                 });
                 if (err) throw err;
                 if (data?.session) {
@@ -129,18 +148,27 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                 onClose();
             } else if (authMode === "forgot") {
                 const { error: err } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-                    redirectTo: window.location.origin,
+                    redirectTo: `${window.location.origin}/`,
                 });
                 if (err) throw err;
-                setInfo("Password reset link sent! Check your inbox (and Spam/Promotions folder).");
+                setResetSubmittedFor(cleanEmail);
+                setInfo(
+                    `If an account exists for ${cleanEmail}, a password reset link has been sent. Check your inbox and Spam/Promotions folder.`
+                );
             } else if (authMode === "reset") {
+                if (password !== confirmPassword) {
+                    setError("Passwords do not match. Please re-enter the same new password.");
+                    setLoading(false);
+                    return;
+                }
                 const { error: err } = await supabase.auth.updateUser({ password });
                 if (err) throw err;
                 setInfo("Password updated! You are now signed in.");
+                onPasswordResetDone?.();
                 setTimeout(() => onClose(), 1200);
             }
         } catch (err) {
-            const formatted = formatAuthError(err);
+            const formatted = formatAuthError(err, authMode);
             setError(formatted.message);
             setShowResend(formatted.needsConfirmation && Boolean(cleanEmail));
         } finally {
@@ -212,6 +240,20 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                 {info && (
                     <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/40 text-emerald-200 text-xs space-y-2.5 rx-fade-up">
                         <p className="leading-relaxed">{info}</p>
+                        {resetSubmittedFor && authMode === "forgot" && (
+                            <div className="pt-1 border-t border-emerald-500/25 space-y-2 text-[11px] text-emerald-100/90">
+                                <p>
+                                    No email after 2 minutes? Double-check you entered the exact email you registered with (Supabase hides whether an email exists), or note that Supabase&apos;s free built-in mail server has strict hourly limits.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => switchMode("signup")}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[11px] font-medium transition cursor-pointer"
+                                >
+                                    Create Account with this Email
+                                </button>
+                            </div>
+                        )}
                         {showResend && email.trim() && (
                             <button
                                 type="button"
@@ -246,30 +288,59 @@ export default function AuthModal({ initialMode = "signin", onClose }) {
                     )}
 
                     {authMode !== "forgot" && (
-                        <div>
-                            <div className="flex items-center justify-between mb-1.5">
-                                <label className="text-xs font-medium text-slate-300">
-                                    {authMode === "reset" ? "New Password" : "Password"}
-                                </label>
-                                {authMode === "signin" && (
+                        <div className="space-y-3">
+                            <div>
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label className="text-xs font-medium text-slate-300">
+                                        {authMode === "reset" ? "New Password" : "Password"}
+                                    </label>
+                                    {authMode === "signin" && (
+                                        <button
+                                            type="button"
+                                            onClick={() => switchMode("forgot")}
+                                            className="text-[11px] text-cyan-400 hover:underline cursor-pointer"
+                                        >
+                                            Forgot password?
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="relative">
+                                    <input
+                                        type={showPassword ? "text" : "password"}
+                                        required
+                                        minLength={6}
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="At least 6 characters"
+                                        className="w-full rounded-xl rx-input pl-3.5 pr-10 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                    />
                                     <button
                                         type="button"
-                                        onClick={() => switchMode("forgot")}
-                                        className="text-[11px] text-cyan-400 hover:underline cursor-pointer"
+                                        onClick={() => setShowPassword((s) => !s)}
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
                                     >
-                                        Forgot password?
+                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
-                                )}
+                                </div>
                             </div>
-                            <input
-                                type="password"
-                                required
-                                minLength={6}
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="At least 6 characters"
-                                className="w-full rounded-xl rx-input px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-                            />
+
+                            {authMode === "reset" && (
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                                        Confirm New Password
+                                    </label>
+                                    <input
+                                        type={showPassword ? "text" : "password"}
+                                        required
+                                        minLength={6}
+                                        value={confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        placeholder="Re-enter new password"
+                                        className="w-full rounded-xl rx-input px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                    />
+                                </div>
+                            )}
                         </div>
                     )}
 
