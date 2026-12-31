@@ -10,8 +10,9 @@ import urllib.request
 import zipfile
 from typing import Any
 from analyzers.router import run_analyzer
+from services.ast_parser import supported_ast_languages
 from services.smell_detector import analyze_smells, compute_composite_grade
-from services.taint_analyzer import analyze_taint
+from services.taint_analyzer import analyze_taint, extract_file_taint_profile
 
 EXT_TO_LANG = {
     ".py": "python",
@@ -235,6 +236,74 @@ def _build_dependency_mermaid(
     return "\n".join(lines)
 
 
+def _trace_cross_file_taint(
+    adj: dict[str, list[str]],
+    profiles: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Trace untrusted values flowing across imported module boundaries."""
+    cross_flows: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str, int]] = set()
+
+    for caller_path, callees in adj.items():
+        caller_prof = profiles.get(caller_path) or {}
+        outgoing = caller_prof.get("outgoing_calls") or []
+        for call in outgoing:
+            callee_name = call["callee_name"]
+            arg_idx = call["arg_index"]
+            for target_path in callees:
+                target_prof = profiles.get(target_path) or {}
+                for sink in target_prof.get("exposed_sinks") or []:
+                    if sink["func_name"] != callee_name:
+                        continue
+                    # Match positional arg index or accept matching param when arg list shape is clear
+                    if sink["param_index"] != arg_idx:
+                        continue
+                    key = (caller_path, target_path, callee_name, sink["cwe"], sink["sink_line"])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    cross_flows.append({
+                        "id": sink["sink_id"],
+                        "confidence": call["confidence"],
+                        "severity": sink["severity"],
+                        "owasp": sink["owasp"],
+                        "cwe": sink["cwe"],
+                        "source_file": caller_path,
+                        "source_func": call["caller_func"],
+                        "source": call["source"],
+                        "source_line": call["source_line"],
+                        "call_line": call["call_line"],
+                        "sink_file": target_path,
+                        "sink_func": sink["func_name"],
+                        "sink_param": sink["param_name"],
+                        "sink_label": sink["sink_label"],
+                        "sink_line": sink["sink_line"],
+                        "fix": sink["fix"],
+                    })
+                    if len(cross_flows) >= 15:
+                        return cross_flows
+    return cross_flows
+
+
+def _build_cross_taint_mermaid(cross_flows: list[dict[str, Any]]) -> str:
+    if not cross_flows:
+        return ""
+    lines = [
+        "flowchart LR",
+        "    classDef src fill:#1e3a8a,stroke:#60a5fa,color:#eff6ff",
+        "    classDef snk fill:#7f1d1d,stroke:#f87171,color:#fef2f2",
+    ]
+    for i, fl in enumerate(cross_flows[:8]):
+        sid = f"XSRC{i}"
+        kid = f"XSNK{i}"
+        src_lbl = _safe_label(f"{fl['source_file']}:{fl['source_line']} ({fl['source']})", 40)
+        snk_lbl = _safe_label(f"{fl['sink_file']}:{fl['sink_line']} {fl['sink_func']}() -> {fl['cwe']}", 44)
+        lines.append(f'    {sid}["{src_lbl}"]:::src')
+        lines.append(f'    {kid}["{snk_lbl}"]:::snk')
+        lines.append(f'    {sid} -->|"arg → {fl["sink_param"]}"| {kid}')
+    return "\n".join(lines)
+
+
 def _analyze_file_map(
     source_kind: str,
     name: str,
@@ -249,6 +318,7 @@ def _analyze_file_map(
 
     all_paths = set(files.keys())
     adj: dict[str, list[str]] = {}
+    taint_profiles: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, str]] = []
     file_results: list[dict[str, Any]] = []
     all_smells: list[dict[str, Any]] = []
@@ -280,12 +350,13 @@ def _analyze_file_map(
         for tgt in imports:
             edges.append({"from": path, "to": tgt})
 
-        # Static diagnostics + smells + taint
+        # Static diagnostics + smells + taint + cross-file profile
         findings = run_analyzer(lang, code)
         errs = sum(1 for f in findings if f.severity == "error")
         warns = sum(1 for f in findings if f.severity == "warning")
         smell_res = analyze_smells(lang, code)
         taint_res = analyze_taint(lang, code)
+        taint_profiles[path] = extract_file_taint_profile(lang, code)
 
         f_high = sum(1 for fl in taint_res["flows"] if fl["severity"] == "high")
         f_med = sum(1 for fl in taint_res["flows"] if fl["severity"] == "medium")
@@ -331,6 +402,8 @@ def _analyze_file_map(
         })
 
     cycles = _find_cycles(adj)
+    cross_file_taint = _trace_cross_file_taint(adj, taint_profiles)
+    cross_high = sum(1 for fl in cross_file_taint if fl["severity"] == "high")
     # Include circular imports as smell penalty at repo level
     cycle_smells = [
         {"type": "circular_import", "severity": "high", "line": 1, "message": f"Circular import: {' -> '.join(c)}"}
@@ -341,7 +414,7 @@ def _analyze_file_map(
         maintainability_score=max(40.0, 90.0 - avg_score_penalty * 5.0),
         error_count=total_errors,
         warning_count=total_warnings,
-        security_high=sec_high,
+        security_high=sec_high + cross_high,
         security_medium=sec_med,
         security_low=sec_low,
         smells=[*all_smells[:6], *cycle_smells],
@@ -349,6 +422,7 @@ def _analyze_file_map(
 
     file_results.sort(key=lambda x: (-x["error_count"], -x["taint_count"], -x["smell_count"], x["path"]))
     dep_mermaid = _build_dependency_mermaid(sorted(adj.keys()), edges, cycles)
+    cross_taint_mermaid = _build_cross_taint_mermaid(cross_file_taint)
 
     return {
         "source": source_kind,
@@ -361,6 +435,9 @@ def _analyze_file_map(
         "total_warnings": total_warnings,
         "total_smells": total_smells,
         "total_taint_flows": total_taint,
+        "cross_file_taint": cross_file_taint,
+        "cross_file_taint_mermaid": cross_taint_mermaid,
+        "ast_engines": supported_ast_languages(),
         "circular_imports": cycles,
         "dependency_edges": edges[:80],
         "dependency_mermaid": dep_mermaid,

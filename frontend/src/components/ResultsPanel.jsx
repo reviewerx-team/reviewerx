@@ -31,6 +31,7 @@ export default function ResultsPanel({
   onOpenQuality,
   onSelectLine,
   onApplyAndVerify,
+  theme = "dark",
 }) {
   const [sideBySide, setSideBySide] = useState(false);
   const hasErrors = result && result.error_count > 0;
@@ -124,7 +125,7 @@ export default function ResultsPanel({
             <div className="relative flex items-center justify-center">
               <div className="absolute w-24 h-24 rounded-full bg-blue-600/15 blur-2xl pointer-events-none" />
               <div className="absolute w-14 h-14 rounded-full bg-cyan-500/15 blur-xl pointer-events-none" />
-              <BrandLogo size={54} variant="tile" animated className="rx-pop-in relative z-[1]" />
+              <BrandLogo size={54} variant="tile" animated light={theme === "light"} className="rx-pop-in relative z-[1]" />
             </div>
             <div className="space-y-1.5 max-w-xs">
               <div className="font-display text-sm font-semibold text-slate-100">
@@ -245,7 +246,7 @@ export default function ResultsPanel({
                     language={result.language}
                     original={originalCode}
                     modified={result.fixed_code}
-                    theme="vs-dark"
+                    theme={theme === "light" ? "vs" : "vs-dark"}
                     options={{
                       readOnly: true,
                       renderSideBySide: sideBySide,

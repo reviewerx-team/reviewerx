@@ -30,7 +30,7 @@ print("Done:", total, max_val)
 const TRACE_TIMEOUT_MS = 3000;
 const PYODIDE_LOAD_TIMEOUT_MS = 30000;
 
-export default function LoopTracerPanel({ language, code, onLoadLoopDemo }) {
+export default function LoopTracerPanel({ language, code, onLoadLoopDemo, theme = "dark" }) {
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
   const decorationsRef = useRef(null);
@@ -273,7 +273,7 @@ export default function LoopTracerPanel({ language, code, onLoadLoopDemo }) {
               height="100%"
               language={language}
               value={code}
-              theme="vs-dark"
+              theme={theme === "light" ? "vs" : "vs-dark"}
               onMount={(editor, monaco) => {
                 editorRef.current = editor;
                 monacoRef.current = monaco;

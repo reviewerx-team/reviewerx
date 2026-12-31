@@ -50,3 +50,5 @@ jobs:
         run: node tests/exportReport.test.mjs
       - name: JS sandbox test runner unit tests
         run: node tests/jsRunner.test.mjs
+      - name: VS Code extension syntax check
+        run: node --check ../vscode-extension/extension.js

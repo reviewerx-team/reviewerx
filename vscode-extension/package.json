@@ -1,0 +1,59 @@
+{
+  "name": "reviewerx-vscode",
+  "displayName": "ReviewerX — Evidence-First Code Review",
+  "description": "Inline compiler, AST, Ruff, tree-sitter, Big-O, and OWASP taint diagnostics powered by ReviewerX.",
+  "version": "1.0.0",
+  "publisher": "reviewerx-team",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages",
+    "Testing"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:reviewerx.reviewFile",
+    "onCommand:reviewerx.deepAudit",
+    "onCommand:reviewerx.clearDiagnostics"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "reviewerx.reviewFile",
+        "title": "ReviewerX: Review Active File"
+      },
+      {
+        "command": "reviewerx.deepAudit",
+        "title": "ReviewerX: Deep Audit (Big-O & OWASP)"
+      },
+      {
+        "command": "reviewerx.clearDiagnostics",
+        "title": "ReviewerX: Clear Diagnostics"
+      }
+    ],
+    "configuration": {
+      "title": "ReviewerX",
+      "properties": {
+        "reviewerx.apiBase": {
+          "type": "string",
+          "default": "https://reviewerx.onrender.com",
+          "description": "Base URL for your ReviewerX backend API."
+        },
+        "reviewerx.mode": {
+          "type": "string",
+          "enum": ["beginner", "developer"],
+          "default": "developer",
+          "description": "AI explanation mode for ReviewerX reviews."
+        },
+        "reviewerx.useAi": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include grounded AI explanations and suggested fixes."
+        }
+      }
+    }
+  }
+}

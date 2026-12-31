@@ -220,3 +220,64 @@ export async function askReviewerX(
     if (!res.ok) throw new Error(`Chat request failed (${res.status})`);
     return res.json();
 }
+
+export async function fetchClassrooms() {
+    const res = await fetch(`${API_BASE}/api/classrooms`, {
+        headers: await getAuthHeaders(),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to load classrooms (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function createClassroom(name) {
+    const res = await fetch(`${API_BASE}/api/classrooms`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to create classroom (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function joinClassroom(joinCode) {
+    const res = await fetch(`${API_BASE}/api/classrooms/join`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ join_code: joinCode }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to join classroom (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function submitToClassroom(classroomId, language, code) {
+    const res = await fetch(`${API_BASE}/api/classrooms/${encodeURIComponent(classroomId)}/submit`, {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ language, code }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to submit snippet (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function fetchClassroomHeatmap(classroomId) {
+    const res = await fetch(`${API_BASE}/api/classrooms/${encodeURIComponent(classroomId)}/heatmap`, {
+        headers: await getAuthHeaders(),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to load heatmap (${res.status})`);
+    }
+    return res.json();
+}

@@ -18,7 +18,7 @@ const MOTES = [
   { left: "66%", top: "82%", size: 4, color: "#10b981", dur: "5s", delay: "0.9s" },
 ];
 
-export default function SplashScreen({ health, healthChecked, onFinish }) {
+export default function SplashScreen({ health, healthChecked, onFinish, theme = "dark" }) {
   const [elapsed, setElapsed] = useState(0);
   const [exiting, setExiting] = useState(false);
   const doneRef = useRef(false);
@@ -61,7 +61,9 @@ export default function SplashScreen({ health, healthChecked, onFinish }) {
       role="status"
       aria-live="polite"
       aria-label="ReviewerX loading screen"
-      className={`fixed inset-0 z-[70] flex items-center justify-center bg-[#050811] overflow-hidden cursor-pointer select-none ${
+      className={`fixed inset-0 z-[70] flex items-center justify-center ${
+        theme === "light" ? "bg-[#f8fafc]" : "bg-[#050811]"
+      } overflow-hidden cursor-pointer select-none ${
         exiting ? "rx-splash-exit pointer-events-none" : ""
       }`}
     >

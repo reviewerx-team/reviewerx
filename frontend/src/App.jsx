@@ -4,6 +4,7 @@ import {
   ShieldCheck,
   GitBranch,
   FolderGit2,
+  Users,
   History,
   Download,
   FileText,
@@ -15,6 +16,8 @@ import {
   X,
   Cpu,
   Keyboard,
+  Sun,
+  Moon,
 } from "lucide-react";
 import {
   fetchHealth,
@@ -40,6 +43,7 @@ import BugChat from "./components/BugChat";
 
 const DiagramStudio = lazy(() => import("./components/DiagramStudio"));
 const RepoAnalyzerView = lazy(() => import("./components/RepoAnalyzerView"));
+const ClassroomView = lazy(() => import("./components/ClassroomView"));
 
 const SAMPLE_SNIPPETS = {
   python: "import os\n\ndef add(a, b):\n    x = 10\n    return a + c\n",
@@ -53,11 +57,20 @@ const NAV_ITEMS = [
   { id: "quality", label: "Code Quality", icon: ShieldCheck },
   { id: "diagrams", label: "Diagrams", icon: GitBranch },
   { id: "repo", label: "Repo Analyzer", icon: FolderGit2 },
+  { id: "classroom", label: "Classroom", icon: Users },
   { id: "history", label: "History", icon: History },
 ];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("review");
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("rx-theme") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  const isLight = theme === "light";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [health, setHealth] = useState(null);
   const [healthChecked, setHealthChecked] = useState(false);
@@ -96,6 +109,15 @@ export default function App() {
     setToast({ message, tone });
     toastTimerRef.current = setTimeout(() => setToast(null), 3400);
   }
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("rx-theme", theme);
+    } catch {
+      // ignore storage restrictions
+    }
+  }, [theme]);
 
   useEffect(() => {
     fetchHealth()
@@ -279,7 +301,7 @@ export default function App() {
       if (e.key === "?") {
         e.preventDefault();
         setShowShortcuts((s) => !s);
-      } else if (["1", "2", "3", "4", "5"].includes(e.key)) {
+      } else if (["1", "2", "3", "4", "5", "6"].includes(e.key)) {
         const item = NAV_ITEMS[Number(e.key) - 1];
         if (item) {
           setActiveTab(item.id);
@@ -304,7 +326,7 @@ export default function App() {
             title="Replay Prism X boot screen"
             className="text-left cursor-pointer focus:outline-none"
           >
-            <BrandLogo size={36} variant="tile" showWordmark showTagline interactive />
+            <BrandLogo size={36} variant="tile" showWordmark showTagline interactive light={isLight} />
           </button>
           <button
             onClick={() => setMobileMenuOpen(false)}
@@ -437,6 +459,18 @@ export default function App() {
 
         <button
           type="button"
+          onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+          className="w-full inline-flex items-center justify-between px-3 py-2 rounded-xl border border-slate-800/80 bg-[#0b1120] hover:border-cyan-500/35 text-slate-300 text-xs transition cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2">
+            {isLight ? <Moon className="w-3.5 h-3.5 text-indigo-400" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
+            {isLight ? "Dark Mode" : "Light Paper Mode"}
+          </span>
+          <span className="font-mono text-[10px] uppercase text-slate-500">{theme}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => {
             setMobileMenuOpen(false);
             setShowShortcuts(true);
@@ -473,7 +507,12 @@ export default function App() {
     repo: {
       lead: "Project & Repo",
       accent: "Analyzer",
-      subtitle: "Multi-file ZIP or GitHub import with DFS circular-import detection.",
+      subtitle: "Multi-file ZIP or GitHub import with DFS circular-import detection & cross-file taint.",
+    },
+    classroom: {
+      lead: "Classroom & Team",
+      accent: "Heatmaps",
+      subtitle: "Shared bug category × language heatmaps, grade distributions, and top class mistakes.",
     },
     history: {
       lead: "Review",
@@ -492,6 +531,7 @@ export default function App() {
         <SplashScreen
           health={health}
           healthChecked={healthChecked}
+          theme={theme}
           onFinish={() => setShowSplash(false)}
         />
       )}
@@ -544,10 +584,18 @@ export default function App() {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <BrandLogo size={26} variant="tile" showWordmark />
+          <BrandLogo size={26} variant="tile" showWordmark light={isLight} />
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+            aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
+            className="p-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-200 cursor-pointer"
+          >
+            {isLight ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
+          </button>
           <span
             className={`w-2 h-2 rounded-full ${
               health ? "bg-emerald-400" : engineWaking ? "bg-amber-400 animate-pulse" : "bg-rose-400"
@@ -697,6 +745,7 @@ export default function App() {
                   jumpTarget={jumpTarget}
                   loading={loading}
                   onReview={handleReview}
+                  theme={theme}
                 />
                 <ResultsPanel
                   result={result}
@@ -711,6 +760,7 @@ export default function App() {
                   onOpenQuality={() => switchTab("quality")}
                   onSelectLine={(line) => setJumpTarget({ line, ts: Date.now() })}
                   onApplyAndVerify={handleApplyAndVerify}
+                  theme={theme}
                 />
               </div>
               <BugChat
@@ -728,6 +778,7 @@ export default function App() {
             <QualityView
               language={language}
               code={code}
+              theme={theme}
               onLoadSecurityDemo={(demoCode) => {
                 setLanguage("python");
                 setCode(demoCode);
@@ -748,6 +799,7 @@ export default function App() {
                 language={language}
                 code={code}
                 provider={activeProvider}
+                theme={theme}
                 onLoadLoopDemo={(demoCode) => {
                   setLanguage("python");
                   setCode(demoCode);
@@ -767,6 +819,7 @@ export default function App() {
             <Suspense fallback={<LoadingState variant="repo" className="rx-panel rounded-2xl" />}>
               <RepoAnalyzerView
                 onNotify={showToast}
+                theme={theme}
                 onOpenFile={(lang, content, path, findings, meta) => {
                   setLanguage(lang);
                   setCode(content);
@@ -790,6 +843,21 @@ export default function App() {
                   });
                   setActiveTab("review");
                 }}
+              />
+            </Suspense>
+          )}
+
+          {activeTab === "classroom" && (
+            <Suspense fallback={<LoadingState variant="repo" className="rx-panel rounded-2xl" />}>
+              <ClassroomView
+                user={user}
+                language={language}
+                code={code}
+                onOpenAuth={() => {
+                  setAuthMode("signin");
+                  setShowAuth(true);
+                }}
+                onNotify={showToast}
               />
             </Suspense>
           )}

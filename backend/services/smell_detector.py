@@ -2,6 +2,7 @@ import ast
 import re
 from collections import Counter
 from typing import Any
+from services.ast_parser import detect_clike_smells_ast
 
 TRIVIAL_NUMBERS = {0, 1, -1, 2, 10, 100}
 
@@ -220,8 +221,19 @@ def _detect_clike_smells(code: str) -> list[dict[str, Any]]:
 
 
 def analyze_smells(language: str, code: str) -> dict[str, Any]:
-    smells = _detect_python_smells(code) if language == "python" else _detect_clike_smells(code)
+    if language == "python":
+        smells = _detect_python_smells(code)
+        basis = "python-ast"
+    else:
+        ast_smells = detect_clike_smells_ast(language, code)
+        if ast_smells is not None:
+            smells = [*ast_smells, *_find_duplicate_blocks(code)][:12]
+            basis = "tree-sitter-ast"
+        else:
+            smells = _detect_clike_smells(code)
+            basis = "heuristic-parser"
     return {
+        "analysis_basis": basis,
         "smell_count": len(smells),
         "smells": smells,
     }

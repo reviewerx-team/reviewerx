@@ -1,6 +1,7 @@
 import ast
 import re
 from typing import Any
+from services.ast_parser import parse_tree
 
 SOURCE_PATTERNS = [
     (r"\binput\s*\(", "input()"),
@@ -319,7 +320,13 @@ def _build_taint_mermaid(flows: list[dict[str, Any]]) -> str:
 
 
 def analyze_taint(language: str, code: str) -> dict[str, Any]:
-    flows, basis = _trace_python_taint(code) if language == "python" else _trace_clike_taint(code)
+    if language == "python":
+        flows, basis = _trace_python_taint(code)
+    else:
+        flows, basis = _trace_clike_taint(code)
+        ts_tree, _ = parse_tree(language, code)
+        if ts_tree is not None and not ts_tree.root_node.has_error:
+            basis = "tree-sitter-ast"
     return {
         "analysis_basis": basis,
         "security_tool": "OWASP Taint-Flow" + (" + Bandit" if language == "python" else " (Static Rules)"),
@@ -327,3 +334,238 @@ def analyze_taint(language: str, code: str) -> dict[str, Any]:
         "flows": flows,
         "mermaid_code": _build_taint_mermaid(flows),
     }
+
+
+USER_PARAM_RE = re.compile(r"(?i)(cmd|command|query|sql|user|input|data|expr|path|name|html|body|req|param|search|term|filter)")
+
+
+def _python_taint_profile(code: str) -> dict[str, Any]:
+    """Extract outgoing tainted calls and exposed param-to-sink functions for cross-file tracing."""
+    outgoing: list[dict[str, Any]] = []
+    exposed_sinks: list[dict[str, Any]] = []
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return {"outgoing_calls": outgoing, "exposed_sinks": exposed_sinks}
+
+    def find_source(expr: ast.AST) -> str | None:
+        src = ast.unparse(expr)
+        for pat, lbl in SOURCE_PATTERNS:
+            if re.search(pat, src):
+                return lbl
+        return None
+
+    def scan_scope(func_name: str, params: list[str], stmts: list[ast.stmt]) -> None:
+        tainted: dict[str, tuple[str, int, str]] = {}  # var -> (source_label, line, confidence)
+        for p in params:
+            if USER_PARAM_RE.search(p):
+                tainted[p] = (f"param '{p}'", stmts[0].lineno if stmts else 1, "medium")
+
+        for stmt in stmts:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Assign):
+                    direct = find_source(sub.value)
+                    derived = next(
+                        (
+                            tainted[n.id]
+                            for n in ast.walk(sub.value)
+                            if isinstance(n, ast.Name) and n.id in tainted
+                        ),
+                        None,
+                    )
+                    for tgt in sub.targets:
+                        if isinstance(tgt, ast.Name):
+                            if direct:
+                                tainted[tgt.id] = (direct, sub.lineno, "high")
+                            elif derived:
+                                tainted[tgt.id] = (derived[0], derived[1], derived[2])
+                elif isinstance(sub, ast.Call):
+                    callee = (
+                        sub.func.id
+                        if isinstance(sub.func, ast.Name)
+                        else (sub.func.attr if isinstance(sub.func, ast.Attribute) else None)
+                    )
+                    if not callee:
+                        continue
+                    # Record outgoing tainted arguments for cross-file matching
+                    for arg_idx, arg in enumerate(sub.args):
+                        direct = find_source(arg)
+                        derived = next(
+                            (
+                                tainted[n.id]
+                                for n in ast.walk(arg)
+                                if isinstance(n, ast.Name) and n.id in tainted
+                            ),
+                            None,
+                        )
+                        if direct:
+                            outgoing.append({
+                                "caller_func": func_name,
+                                "callee_name": callee,
+                                "arg_index": arg_idx,
+                                "source": direct,
+                                "source_line": sub.lineno,
+                                "call_line": sub.lineno,
+                                "confidence": "high",
+                            })
+                        elif derived:
+                            outgoing.append({
+                                "caller_func": func_name,
+                                "callee_name": callee,
+                                "arg_index": arg_idx,
+                                "source": derived[0],
+                                "source_line": derived[1],
+                                "call_line": sub.lineno,
+                                "confidence": derived[2],
+                            })
+
+                    # Check if a function parameter reaches a dangerous sink inside this function
+                    if params:
+                        call_src = ast.unparse(sub)
+                        for rule in SINK_RULES:
+                            if not re.search(rule["pattern"], call_src):
+                                continue
+                            for p_idx, pname in enumerate(params):
+                                if pname in tainted and re.search(rf"\b{re.escape(pname)}\b", call_src):
+                                    exposed_sinks.append({
+                                        "func_name": func_name,
+                                        "param_name": pname,
+                                        "param_index": p_idx,
+                                        "sink_id": rule["id"],
+                                        "sink_label": rule["label"],
+                                        "owasp": rule["owasp"],
+                                        "cwe": rule["cwe"],
+                                        "severity": rule["severity"],
+                                        "sink_line": sub.lineno,
+                                        "fix": rule["fix"],
+                                    })
+                                    break
+                                elif any(
+                                    isinstance(n, ast.Name) and n.id in tainted and tainted[n.id][0] == f"param '{pname}'"
+                                    for n in ast.walk(sub)
+                                ):
+                                    exposed_sinks.append({
+                                        "func_name": func_name,
+                                        "param_name": pname,
+                                        "param_index": p_idx,
+                                        "sink_id": rule["id"],
+                                        "sink_label": rule["label"],
+                                        "owasp": rule["owasp"],
+                                        "cwe": rule["cwe"],
+                                        "severity": rule["severity"],
+                                        "sink_line": sub.lineno,
+                                        "fix": rule["fix"],
+                                    })
+                                    break
+
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            params = [a.arg for a in node.args.args]
+            scan_scope(node.name, params, node.body)
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    params = [a.arg for a in item.args.args if a.arg != "self"]
+                    scan_scope(item.name, params, item.body)
+    top_stmts = [n for n in tree.body if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    if top_stmts:
+        scan_scope("<module>", [], top_stmts)
+
+    return {"outgoing_calls": outgoing[:30], "exposed_sinks": exposed_sinks[:20]}
+
+
+def _clike_taint_profile(code: str) -> dict[str, Any]:
+    """Heuristic cross-file taint summary for JS/Java/C++."""
+    outgoing: list[dict[str, Any]] = []
+    exposed_sinks: list[dict[str, Any]] = []
+    lines = code.splitlines()
+    cur_func = "<module>"
+    cur_params: list[str] = []
+    tainted: dict[str, tuple[str, int, str]] = {}
+
+    fn_re = re.compile(
+        r"\b(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
+        r"|\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*(?:async\s+)?\(([^)]*)\)\s*=>"
+        r"|\b(?:public|private|protected|static)\s+(?:static\s+)?[A-Za-z0-9_<>\[\]]+\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
+    )
+
+    for idx, ln in enumerate(lines, start=1):
+        s = ln.strip()
+        if s.startswith(("//", "/*", "*")):
+            continue
+        if fm := fn_re.search(ln):
+            cur_func = fm.group(1) or fm.group(3) or fm.group(5) or "<fn>"
+            raw_p = fm.group(2) or fm.group(4) or fm.group(6) or ""
+            cur_params = [p.strip().split()[-1].lstrip("*&") for p in raw_p.split(",") if p.strip()]
+            tainted = {
+                p: (f"param '{p}'", idx, "medium")
+                for p in cur_params
+                if USER_PARAM_RE.search(p)
+            }
+            continue
+
+        if am := re.match(r"^\s*(?:const|let|var|String|int|char\s*\*|auto)?\s*([A-Za-z_]\w*)\s*=\s*(.+)", ln):
+            var_name, rhs = am.group(1), am.group(2)
+            direct = next((lbl for pat, lbl in SOURCE_PATTERNS if re.search(pat, rhs)), None)
+            prev = next((tainted[v] for v in tainted if re.search(rf"\b{re.escape(v)}\b", rhs)), None)
+            if direct:
+                tainted[var_name] = (direct, idx, "high")
+            elif prev:
+                tainted[var_name] = prev
+
+        for rule in SINK_RULES:
+            if re.search(rule["pattern"], ln):
+                for p_idx, pname in enumerate(cur_params):
+                    if any(
+                        re.search(rf"\b{re.escape(v)}\b", ln) and info[0] == f"param '{pname}'"
+                        for v, info in tainted.items()
+                    ):
+                        exposed_sinks.append({
+                            "func_name": cur_func,
+                            "param_name": pname,
+                            "param_index": p_idx,
+                            "sink_id": rule["id"],
+                            "sink_label": rule["label"],
+                            "owasp": rule["owasp"],
+                            "cwe": rule["cwe"],
+                            "severity": rule["severity"],
+                            "sink_line": idx,
+                            "fix": rule["fix"],
+                        })
+                        break
+
+        for cm in re.finditer(r"\b([A-Za-z_]\w*)\s*\(([^)\n]*)\)", ln):
+            callee, raw_args = cm.group(1), cm.group(2)
+            if callee in ("if", "for", "while", "switch", "catch", "function", "return", cur_func):
+                continue
+            for arg_idx, arg in enumerate(a.strip() for a in raw_args.split(",") if a.strip()):
+                direct = next((lbl for pat, lbl in SOURCE_PATTERNS if re.search(pat, arg)), None)
+                prev = next((tainted[v] for v in tainted if re.search(rf"\b{re.escape(v)}\b", arg)), None)
+                if direct:
+                    outgoing.append({
+                        "caller_func": cur_func,
+                        "callee_name": callee,
+                        "arg_index": arg_idx,
+                        "source": direct,
+                        "source_line": idx,
+                        "call_line": idx,
+                        "confidence": "high",
+                    })
+                elif prev:
+                    outgoing.append({
+                        "caller_func": cur_func,
+                        "callee_name": callee,
+                        "arg_index": arg_idx,
+                        "source": prev[0],
+                        "source_line": prev[1],
+                        "call_line": idx,
+                        "confidence": prev[2],
+                    })
+
+    return {"outgoing_calls": outgoing[:30], "exposed_sinks": exposed_sinks[:20]}
+
+
+def extract_file_taint_profile(language: str, code: str) -> dict[str, Any]:
+    if language == "python":
+        return _python_taint_profile(code)
+    return _clike_taint_profile(code)

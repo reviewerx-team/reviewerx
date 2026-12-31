@@ -33,6 +33,7 @@ export default function CodeEditor({
     jumpTarget,
     loading,
     onReview,
+    theme = "dark",
 }) {
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
@@ -187,7 +188,7 @@ export default function CodeEditor({
                     height="100%"
                     language={language}
                     value={code}
-                    theme="vs-dark"
+                    theme={theme === "light" ? "vs" : "vs-dark"}
                     onChange={(val) => onCodeChange(val ?? "")}
                     onMount={handleMount}
                     options={{

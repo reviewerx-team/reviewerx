@@ -145,3 +145,27 @@ class VerifyResponse(BaseModel):
     verified: bool
     summary: str
     findings: list[Finding]
+
+
+class ClassroomCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def _non_blank_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Classroom name must be at least 2 characters.")
+        return cleaned
+
+
+class ClassroomJoinRequest(BaseModel):
+    join_code: str = Field(..., min_length=4, max_length=16)
+
+    @field_validator("join_code")
+    @classmethod
+    def _non_blank_code(cls, v: str) -> str:
+        cleaned = v.strip().upper()
+        if len(cleaned) < 4:
+            raise ValueError("Join code is too short.")
+        return cleaned

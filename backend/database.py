@@ -1,4 +1,7 @@
+import json
 import os
+import secrets
+import string
 from typing import Any, Optional
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
@@ -267,3 +270,231 @@ def mark_review_findings_verified(review_id: str, user_id: str) -> bool:
     except Exception as exc:
         print(f"[DB Verify Mark Warning] {exc}")
         return False
+
+
+def _gen_join_code(length: int = 8) -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def create_classroom_in_db(name: str, owner_id: str) -> Optional[dict[str, Any]]:
+    try:
+        join_code = _gen_join_code(8)
+        with engine.begin() as conn:
+            row = conn.execute(
+                text(
+                    """
+                    INSERT INTO classrooms (name, join_code, owner_id)
+                    VALUES (:name, :join_code, :owner_id)
+                    RETURNING id, name, join_code, owner_id, created_at
+                    """
+                ),
+                {"name": name.strip(), "join_code": join_code, "owner_id": owner_id},
+            ).fetchone()
+            if not row:
+                return None
+            cid = str(row[0])
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO classroom_members (classroom_id, user_id, role)
+                    VALUES (:cid, :uid, 'owner')
+                    ON CONFLICT (classroom_id, user_id) DO NOTHING
+                    """
+                ),
+                {"cid": cid, "uid": owner_id},
+            )
+            return {
+                "id": cid,
+                "name": row[1],
+                "join_code": row[2],
+                "role": "owner",
+                "member_count": 1,
+                "submission_count": 0,
+                "created_at": row[4].isoformat() if row[4] else None,
+            }
+    except Exception as exc:
+        print(f"[DB Create Classroom Warning] {exc}")
+        return None
+
+
+def list_classrooms_for_user(user_id: str) -> list[dict[str, Any]]:
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    """
+                    SELECT
+                      c.id,
+                      c.name,
+                      c.join_code,
+                      m.role,
+                      c.created_at,
+                      (SELECT COUNT(*) FROM classroom_members cm WHERE cm.classroom_id = c.id) AS member_count,
+                      (SELECT COUNT(*) FROM classroom_submissions cs WHERE cs.classroom_id = c.id) AS sub_count
+                    FROM classrooms c
+                    JOIN classroom_members m ON m.classroom_id = c.id
+                    WHERE m.user_id = :user_id
+                    ORDER BY c.created_at DESC
+                    """
+                ),
+                {"user_id": user_id},
+            ).fetchall()
+            return [
+                {
+                    "id": str(r[0]),
+                    "name": r[1],
+                    "join_code": r[2],
+                    "role": r[3],
+                    "created_at": r[4].isoformat() if r[4] else None,
+                    "member_count": int(r[5] or 0),
+                    "submission_count": int(r[6] or 0),
+                }
+                for r in rows
+            ]
+    except Exception as exc:
+        print(f"[DB List Classrooms Warning] {exc}")
+        return []
+
+
+def join_classroom_by_code(join_code: str, user_id: str) -> Optional[dict[str, Any]]:
+    code = join_code.strip().upper()
+    try:
+        with engine.begin() as conn:
+            room = conn.execute(
+                text("SELECT id, name, join_code, created_at FROM classrooms WHERE join_code = :code"),
+                {"code": code},
+            ).fetchone()
+            if not room:
+                return None
+            cid = str(room[0])
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO classroom_members (classroom_id, user_id, role)
+                    VALUES (:cid, :uid, 'member')
+                    ON CONFLICT (classroom_id, user_id) DO NOTHING
+                    """
+                ),
+                {"cid": cid, "uid": user_id},
+            )
+            return {
+                "id": cid,
+                "name": room[1],
+                "join_code": room[2],
+                "created_at": room[3].isoformat() if room[3] else None,
+            }
+    except Exception as exc:
+        print(f"[DB Join Classroom Warning] {exc}")
+        return None
+
+
+def record_classroom_submission(
+    *,
+    classroom_id: str,
+    user_id: str,
+    language: str,
+    error_count: int,
+    warn_count: int,
+    quality_score: float,
+    grade: str,
+    categories: list[dict[str, str]],
+) -> Optional[dict[str, Any]]:
+    try:
+        with engine.begin() as conn:
+            member = conn.execute(
+                text("SELECT 1 FROM classroom_members WHERE classroom_id = :cid AND user_id = :uid"),
+                {"cid": classroom_id, "uid": user_id},
+            ).fetchone()
+            if not member:
+                return None
+            row = conn.execute(
+                text(
+                    """
+                    INSERT INTO classroom_submissions
+                      (classroom_id, user_id, language, error_count, warn_count, quality_score, grade, categories_json)
+                    VALUES
+                      (:cid, :uid, :lang, :err, :warn, :score, :grade, CAST(:cats AS jsonb))
+                    RETURNING id, created_at
+                    """
+                ),
+                {
+                    "cid": classroom_id,
+                    "uid": user_id,
+                    "lang": language,
+                    "err": error_count,
+                    "warn": warn_count,
+                    "score": quality_score,
+                    "grade": grade,
+                    "cats": json.dumps(categories),
+                },
+            ).fetchone()
+            return {
+                "id": str(row[0]) if row else None,
+                "classroom_id": classroom_id,
+                "language": language,
+                "error_count": error_count,
+                "warn_count": warn_count,
+                "quality_score": quality_score,
+                "grade": grade,
+                "categories": categories,
+                "created_at": row[1].isoformat() if row and row[1] else None,
+            }
+    except Exception as exc:
+        print(f"[DB Classroom Submit Warning] {exc}")
+        return None
+
+
+def get_classroom_heatmap_data(classroom_id: str, user_id: str) -> Optional[tuple[dict[str, Any], list[dict[str, Any]]]]:
+    try:
+        with engine.connect() as conn:
+            meta = conn.execute(
+                text(
+                    """
+                    SELECT c.id, c.name, c.join_code, m.role,
+                      (SELECT COUNT(*) FROM classroom_members cm WHERE cm.classroom_id = c.id) AS member_count
+                    FROM classrooms c
+                    JOIN classroom_members m ON m.classroom_id = c.id
+                    WHERE c.id = :cid AND m.user_id = :uid
+                    """
+                ),
+                {"cid": classroom_id, "uid": user_id},
+            ).fetchone()
+            if not meta:
+                return None
+            rows = conn.execute(
+                text(
+                    """
+                    SELECT user_id, language, error_count, warn_count, quality_score, grade, categories_json, created_at
+                    FROM classroom_submissions
+                    WHERE classroom_id = :cid
+                    ORDER BY created_at DESC
+                    LIMIT 500
+                    """
+                ),
+                {"cid": classroom_id},
+            ).fetchall()
+            classroom_meta = {
+                "id": str(meta[0]),
+                "name": meta[1],
+                "join_code": meta[2],
+                "role": meta[3],
+                "member_count": int(meta[4] or 0),
+            }
+            subs = [
+                {
+                    "user_id": str(r[0]),
+                    "language": r[1],
+                    "error_count": int(r[2] or 0),
+                    "warn_count": int(r[3] or 0),
+                    "quality_score": float(r[4] or 0.0),
+                    "grade": r[5],
+                    "categories": r[6] if isinstance(r[6], list) else (json.loads(r[6]) if r[6] else []),
+                    "created_at": r[7].isoformat() if r[7] else None,
+                }
+                for r in rows
+            ]
+            return classroom_meta, subs
+    except Exception as exc:
+        print(f"[DB Classroom Heatmap Warning] {exc}")
+        return None

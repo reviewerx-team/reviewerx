@@ -14,28 +14,11 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { fetchDiagrams } from "../api/client";
+import { getThemedMermaid } from "../utils/mermaidHelper";
 import LoopTracerPanel from "./LoopTracerPanel";
 import LoadingState from "./LoadingState";
 
-let mermaidReady = null;
-async function getMermaid() {
-  if (!mermaidReady) {
-    mermaidReady = import("mermaid").then((mod) => {
-      const m = mod.default;
-      m.initialize({
-        startOnLoad: false,
-        theme: "dark",
-        securityLevel: "strict",
-        flowchart: { htmlLabels: false, curve: "basis" },
-        sequence: { useMaxWidth: true },
-      });
-      return m;
-    });
-  }
-  return mermaidReady;
-}
-
-export default function DiagramStudio({ language, code, provider, onLoadLoopDemo }) {
+export default function DiagramStudio({ language, code, provider, onLoadLoopDemo, theme = "dark" }) {
   const [subTab, setSubTab] = useState("diagrams");
   const [selectedId, setSelectedId] = useState(null);
   const [data, setData] = useState(null);
@@ -101,7 +84,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
     let cancelled = false;
     const seq = ++renderSeqRef.current;
 
-    getMermaid()
+    getThemedMermaid(theme)
       .then((mermaid) => mermaid.render(`rx-mermaid-${seq}`, src))
       .then(({ svg }) => {
         if (cancelled) return;
@@ -119,7 +102,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
     return () => {
       cancelled = true;
     };
-  }, [data?.mermaid_code]);
+  }, [data?.mermaid_code, theme]);
 
   const renderingSvg = Boolean(data?.mermaid_code) && renderedSrc !== data.mermaid_code;
   const isBusy = loading || renderingSvg;
@@ -247,6 +230,7 @@ export default function DiagramStudio({ language, code, provider, onLoadLoopDemo
           language={language}
           code={code}
           onLoadLoopDemo={onLoadLoopDemo}
+          theme={theme}
         />
       ) : (
         <>

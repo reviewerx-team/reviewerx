@@ -1,6 +1,7 @@
 import ast
 import re
 from typing import Any
+from services.ast_parser import analyze_clike_complexity_ast
 
 
 def _has_log_update_py(node: ast.AST) -> bool:
@@ -319,4 +320,7 @@ def _analyze_clike_complexity(language: str, code: str) -> dict[str, Any]:
 def analyze_complexity(language: str, code: str) -> dict[str, Any]:
     if language == "python":
         return _analyze_python_complexity(code)
+    ast_result = analyze_clike_complexity_ast(language, code)
+    if ast_result is not None:
+        return ast_result
     return _analyze_clike_complexity(language, code)

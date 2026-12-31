@@ -1,6 +1,7 @@
 import ast
 import re
 from typing import Any, Optional
+from services.ast_parser import extract_clike_model_ast
 from services.llm_provider import generate_text
 
 DIAGRAM_META: list[dict[str, str]] = [
@@ -845,7 +846,7 @@ def generate_diagrams(
     model = (
         _extract_python_model(code)
         if language == "python"
-        else _extract_clike_model(language, code)
+        else (extract_clike_model_ast(language, code) or _extract_clike_model(language, code))
     )
     eligibility = _build_eligibility(model)
     elig_map = {item["id"]: item for item in eligibility}

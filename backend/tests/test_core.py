@@ -28,14 +28,30 @@ if "database" not in sys.modules:
     fake_db.save_review_to_db = lambda **kwargs: "00000000-0000-0000-0000-000000000001"
     fake_db.delete_review_from_db = lambda review_id, user_id: review_id == "00000000-0000-0000-0000-000000000001"
     fake_db.mark_review_findings_verified = lambda review_id, user_id: True
+    fake_db.create_classroom_in_db = lambda name, owner_id: {"id": "00000000-0000-0000-0000-000000000010", "name": name, "join_code": "ABCD1234", "role": "owner", "member_count": 1, "submission_count": 0}
+    fake_db.list_classrooms_for_user = lambda user_id: []
+    fake_db.join_classroom_by_code = lambda code, user_id: {"id": "00000000-0000-0000-0000-000000000010", "name": "Demo", "join_code": code} if code == "ABCD1234" else None
+    fake_db.record_classroom_submission = lambda **kwargs: {"id": "sub-1", **kwargs}
+    fake_db.get_classroom_heatmap_data = lambda cid, uid: None
     sys.modules["database"] = fake_db
 
+import asyncio
+import hashlib
+import hmac
 from fastapi import HTTPException
 from pydantic import ValidationError
 import main
 import schemas
+from services.ast_parser import (
+    analyze_clike_complexity_ast,
+    analyze_js_ast_findings,
+    detect_clike_smells_ast,
+    is_tree_sitter_available,
+)
+from services.classroom_service import aggregate_classroom_heatmap, classify_findings_to_categories
 from services.complexity_analyzer import analyze_complexity
 from services.diagram_engine import generate_diagrams
+from services.github_webhook import format_pr_review_markdown, verify_github_signature
 from services.llm_provider import _build_gemini_client
 from services.rate_limiter import SlidingWindowRateLimiter
 from services.repo_analyzer import analyze_github_url, analyze_zip_archive
@@ -206,6 +222,134 @@ class ReviewerXCoreTests(unittest.TestCase):
         out = json.loads(ns["_run_reviewerx_tests"]("def add(a,b): return a+b\n", tests, 4000))
         self.assertEqual(out["passed"], 3)
         self.assertEqual(out["failed"], 0)
+
+    def test_tree_sitter_ast_parsing_and_js_lint(self):
+        self.assertTrue(is_tree_sitter_available())
+        js_buggy = "function bad(x) {\n  try { eval(x); } catch (e) {}\n  return 1;\n  debugger;\n}\n"
+        js_issues = analyze_js_ast_findings(js_buggy)
+        codes = {i["code"] for i in js_issues}
+        self.assertIn("JS_EMPTY_CATCH", codes)
+        self.assertIn("JS_EVAL", codes)
+        self.assertIn("JS_UNREACHABLE", codes)
+
+        js_clean = "const double = (n) => n * 2;\nconsole.log(double(4));\n"
+        self.assertEqual(analyze_js_ast_findings(js_clean), [])
+
+        java_nested = (
+            "public class Demo {\n"
+            "  public static int pairs(int n) {\n"
+            "    int s = 0;\n"
+            "    for (int i = 0; i < n; i++) {\n"
+            "      for (int j = 0; j < n; j++) s++;\n"
+            "    }\n"
+            "    return s;\n"
+            "  }\n"
+            "}\n"
+        )
+        comp = analyze_clike_complexity_ast("java", java_nested)
+        self.assertIsNotNone(comp)
+        self.assertEqual(comp["analysis_basis"], "tree-sitter-ast")
+        self.assertEqual(comp["overall_time"], "O(n^2)")
+
+        cpp_smell = "int f() { try { return 1; } catch (...) {} }\n"
+        smells = detect_clike_smells_ast("cpp", cpp_smell)
+        self.assertIsNotNone(smells)
+        self.assertTrue(any(s["type"] == "empty_catch" for s in smells))
+
+    def test_cross_file_taint_tracing(self):
+        zb = _zip_bytes([
+            (
+                "routes.py",
+                "from flask import request\nfrom db import find_user\n\ndef search(conn):\n    name = request.args.get('name')\n    return find_user(conn, name)\n",
+            ),
+            (
+                "db.py",
+                "def find_user(conn, user_name):\n    sql = \"SELECT * FROM users WHERE name='\" + user_name + \"'\"\n    return conn.cursor().execute(sql)\n",
+            ),
+        ])
+        report = analyze_zip_archive("taint_demo.zip", zb)
+        self.assertGreaterEqual(len(report["cross_file_taint"]), 1)
+        fl = report["cross_file_taint"][0]
+        self.assertEqual(fl["source_file"], "routes.py")
+        self.assertEqual(fl["sink_file"], "db.py")
+        self.assertEqual(fl["cwe"], "CWE-89")
+        self.assertEqual(fl["confidence"], "high")
+        self.assertTrue(bool(report["cross_file_taint_mermaid"]))
+
+    def test_github_webhook_hmac_and_endpoints(self):
+        body = b'{"zen":"keep it clean"}'
+        secret = "top-secret-test-key"
+        good_sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        self.assertTrue(verify_github_signature(body, good_sig, secret))
+        self.assertFalse(verify_github_signature(body, "sha256=deadbeef", secret))
+        self.assertFalse(verify_github_signature(body, None, secret))
+
+        class _DummyReq:
+            async def body(self):
+                return body
+
+        prev = os.environ.pop("GITHUB_WEBHOOK_SECRET", None)
+        try:
+            with self.assertRaises(HTTPException) as ctx503:
+                asyncio.run(main.github_pr_webhook(_DummyReq(), x_hub_signature_256=good_sig, x_github_event="ping"))
+            self.assertEqual(ctx503.exception.status_code, 503)
+
+            os.environ["GITHUB_WEBHOOK_SECRET"] = secret
+            with self.assertRaises(HTTPException) as ctx401:
+                asyncio.run(main.github_pr_webhook(_DummyReq(), x_hub_signature_256="sha256=bad", x_github_event="ping"))
+            self.assertEqual(ctx401.exception.status_code, 401)
+
+            pong = asyncio.run(main.github_pr_webhook(_DummyReq(), x_hub_signature_256=good_sig, x_github_event="ping"))
+            self.assertEqual(pong["status"], "pong")
+        finally:
+            if prev is None:
+                os.environ.pop("GITHUB_WEBHOOK_SECRET", None)
+            else:
+                os.environ["GITHUB_WEBHOOK_SECRET"] = prev
+
+        md = format_pr_review_markdown({
+            "name": "org/repo#1",
+            "file_count": 1,
+            "skipped_count": 0,
+            "total_errors": 0,
+            "total_warnings": 1,
+            "total_smells": 0,
+            "total_taint_flows": 0,
+            "circular_imports": [],
+            "cross_file_taint": [],
+            "composite_grade": {"grade": "B", "score": 88.0},
+            "files": [],
+        })
+        self.assertIn("Composite Grade", md)
+
+    def test_classroom_heatmap_aggregation(self):
+        fake_findings = [
+            schemas.Finding(language="python", tool="ruff", category="syntax_error", severity="error", message="SyntaxError: bad"),
+            schemas.Finding(language="python", tool="ruff", category="undefined_name", severity="error", message="undefined name x"),
+        ]
+        cats = classify_findings_to_categories(
+            fake_findings,
+            taint_flows=[{"cwe": "CWE-89", "sink": "SQL"}],
+            smells=[{"type": "empty_except", "message": "silent except"}],
+        )
+        self.assertEqual(len(cats), 4)
+        hm = aggregate_classroom_heatmap(
+            {"id": "c1", "name": "Lab", "join_code": "XYZ12345", "role": "owner", "member_count": 2},
+            [
+                {"user_id": "u1", "language": "python", "error_count": 2, "warn_count": 0, "quality_score": 68.0, "grade": "C", "categories": cats},
+                {"user_id": "u2", "language": "java", "error_count": 0, "warn_count": 1, "quality_score": 94.0, "grade": "A", "categories": [{"category": "style_warning", "message": "style note"}]},
+            ],
+        )
+        self.assertEqual(hm["summary"]["total_submissions"], 2)
+        self.assertEqual(hm["summary"]["active_students"], 2)
+        self.assertEqual(hm["summary"]["avg_score"], 81.0)
+        self.assertEqual(hm["grade_distribution"]["A"], 1)
+        self.assertEqual(hm["grade_distribution"]["C"], 1)
+        self.assertGreaterEqual(hm["max_cell"], 1)
+
+        with self.assertRaises(HTTPException) as ctx401:
+            main.list_classrooms(authorization=None)
+        self.assertEqual(ctx401.exception.status_code, 401)
 
 
 if __name__ == "__main__":

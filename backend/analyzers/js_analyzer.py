@@ -1,5 +1,6 @@
 import re
 from schemas import Finding
+from services.ast_parser import analyze_js_ast_findings
 from services.runner import run_tool_on_code
 
 
@@ -13,6 +14,20 @@ def analyze_javascript(code: str) -> list[Finding]:
     )
 
     if returncode == 0:
+        for issue in analyze_js_ast_findings(code):
+            findings.append(
+                Finding(
+                    language="javascript",
+                    tool="tree-sitter",
+                    code=issue["code"],
+                    category=issue["category"],
+                    severity=issue["severity"],
+                    message=issue["message"],
+                    line=issue["line"],
+                    evidence=issue["evidence"],
+                    suggestion=issue["suggestion"],
+                )
+            )
         return findings
 
     if returncode < 0:

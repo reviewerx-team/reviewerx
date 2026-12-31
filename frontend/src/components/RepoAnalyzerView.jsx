@@ -11,26 +11,11 @@ import {
   Package,
   Copy,
   Check,
+  ShieldAlert,
 } from "lucide-react";
 import { analyzeRepoGitHub, analyzeRepoZip } from "../api/client";
+import { getThemedMermaid } from "../utils/mermaidHelper";
 import LoadingState from "./LoadingState";
-
-let depMermaidReady = null;
-async function getDepMermaid() {
-  if (!depMermaidReady) {
-    depMermaidReady = import("mermaid").then((mod) => {
-      const m = mod.default;
-      m.initialize({
-        startOnLoad: false,
-        theme: "dark",
-        securityLevel: "strict",
-        flowchart: { htmlLabels: false, curve: "basis" },
-      });
-      return m;
-    });
-  }
-  return depMermaidReady;
-}
 
 // Pure-JS uncompressed (STORE) ZIP builder for the 1-click sample project demo
 function crc32(bytes) {
@@ -72,7 +57,7 @@ function buildSampleZipBlob() {
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
     lv.setUint16(6, 0, true);
-    lv.setUint16(8, 0, true); // STORE
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, 0, true);
     lv.setUint16(12, 0, true);
     lv.setUint32(14, crc, true);
@@ -133,15 +118,17 @@ function gradeColor(grade) {
   return "bg-rose-500/15 text-rose-300 border-rose-500/35";
 }
 
-export default function RepoAnalyzerView({ onOpenFile, onNotify }) {
+export default function RepoAnalyzerView({ onOpenFile, onNotify, theme = "dark" }) {
   const fileRef = useRef(null);
   const seqRef = useRef(0);
+  const taintSeqRef = useRef(0);
   const [githubUrl, setGithubUrl] = useState("");
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
   const [depSvg, setDepSvg] = useState("");
+  const [crossTaintSvg, setCrossTaintSvg] = useState("");
   const [copiedPr, setCopiedPr] = useState(false);
 
   const depMermaid = report?.dependency_mermaid || "";
@@ -152,7 +139,7 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify }) {
     }
     let cancelled = false;
     const seq = ++seqRef.current;
-    getDepMermaid()
+    getThemedMermaid(theme)
       .then((m) => m.render(`rx-dep-${seq}`, depMermaid))
       .then(({ svg }) => {
         if (!cancelled) setDepSvg(svg);
@@ -163,7 +150,28 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify }) {
     return () => {
       cancelled = true;
     };
-  }, [depMermaid]);
+  }, [depMermaid, theme]);
+
+  const crossTaintMermaid = report?.cross_file_taint_mermaid || "";
+  useEffect(() => {
+    if (!crossTaintMermaid) {
+      const id = setTimeout(() => setCrossTaintSvg(""), 0);
+      return () => clearTimeout(id);
+    }
+    let cancelled = false;
+    const seq = ++taintSeqRef.current;
+    getThemedMermaid(theme)
+      .then((m) => m.render(`rx-xtaint-${seq}`, crossTaintMermaid))
+      .then(({ svg }) => {
+        if (!cancelled) setCrossTaintSvg(svg);
+      })
+      .catch(() => {
+        if (!cancelled) setCrossTaintSvg("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [crossTaintMermaid, theme]);
 
   async function runZip(file) {
     if (!file) return;
@@ -400,6 +408,52 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify }) {
                   {cyc.join(" → ")}
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Cross-File Taint Propagation */}
+          {Array.isArray(report.cross_file_taint) && report.cross_file_taint.length > 0 && (
+            <div className="rounded-2xl rx-panel overflow-hidden border border-rose-500/35 rx-fade-up">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-rose-500/25 bg-rose-950/25">
+                <div className="flex items-center gap-2 font-display text-sm font-semibold text-rose-300">
+                  <ShieldAlert className="w-4 h-4" />
+                  <span>Cross-File Taint Propagation ({report.cross_file_taint.length})</span>
+                </div>
+                {Array.isArray(report.ast_engines) && report.ast_engines.length > 0 && (
+                  <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">
+                    AST: {report.ast_engines.join(" · ")}
+                  </span>
+                )}
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="space-y-2">
+                  {report.cross_file_taint.map((fl, i) => (
+                    <div
+                      key={i}
+                      className="p-3 rounded-xl border border-rose-500/25 bg-[#09111f] text-xs space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-rose-300">
+                          {fl.source_file}:{fl.source_line} ({fl.source_func}) → {fl.sink_file}:{fl.sink_line} ({fl.sink_func})
+                        </span>
+                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded-full border border-rose-500/35 bg-rose-500/15 text-rose-300">
+                          {fl.cwe} · {fl.confidence}
+                        </span>
+                      </div>
+                      <div className="text-slate-300">
+                        Untrusted <strong className="text-amber-300">{fl.source}</strong> passed as argument to{" "}
+                        <code className="font-mono text-cyan-300">{fl.sink_param}</code> → {fl.sink_label} ({fl.owasp})
+                      </div>
+                      <div className="text-[11px] text-slate-400">Fix: {fl.fix}</div>
+                    </div>
+                  ))}
+                </div>
+                {crossTaintSvg && (
+                  <div className="p-3 rounded-xl bg-[#09111f] border border-slate-800/80 overflow-x-auto flex justify-center">
+                    <div className="rx-mermaid-stage" dangerouslySetInnerHTML={{ __html: crossTaintSvg }} />
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

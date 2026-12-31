@@ -7,7 +7,8 @@ const SHORTCUTS = [
   { keys: ["2"], desc: "Switch to Code Quality & Security" },
   { keys: ["3"], desc: "Switch to Visual Diagram Studio" },
   { keys: ["4"], desc: "Switch to Repo Analyzer" },
-  { keys: ["5"], desc: "Switch to Review History" },
+  { keys: ["5"], desc: "Switch to Classroom / Team Heatmaps" },
+  { keys: ["6"], desc: "Switch to Review History" },
   { keys: ["?"], desc: "Toggle Keyboard Shortcuts guide" },
   { keys: ["Esc"], desc: "Skip intro or close active modal" },
 ];

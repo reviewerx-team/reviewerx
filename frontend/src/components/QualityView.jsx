@@ -10,6 +10,7 @@ import {
     Bug,
 } from "lucide-react";
 import { fetchDeepAnalysis } from "../api/client";
+import { getThemedMermaid } from "../utils/mermaidHelper";
 import LoadingState from "./LoadingState";
 
 const SECURITY_DEMO = `import sqlite3
@@ -34,24 +35,7 @@ def lookup_user(conn, user_name):
     return cur.execute(sql)
 `;
 
-let taintMermaidReady = null;
-async function getTaintMermaid() {
-    if (!taintMermaidReady) {
-        taintMermaidReady = import("mermaid").then((mod) => {
-            const m = mod.default;
-            m.initialize({
-                startOnLoad: false,
-                theme: "dark",
-                securityLevel: "strict",
-                flowchart: { htmlLabels: false, curve: "basis" },
-            });
-            return m;
-        });
-    }
-    return taintMermaidReady;
-}
-
-export default function QualityView({ language, code, onLoadSecurityDemo }) {
+export default function QualityView({ language, code, onLoadSecurityDemo, theme = "dark" }) {
     const [deep, setDeep] = useState(null);
     const [error, setError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
@@ -96,7 +80,7 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
         }
         let cancelled = false;
         const seq = ++renderSeqRef.current;
-        getTaintMermaid()
+        getThemedMermaid(theme)
             .then((m) => m.render(`rx-taint-${seq}`, taintMermaid))
             .then(({ svg }) => {
                 if (!cancelled) setTaintSvg(svg);
@@ -107,7 +91,7 @@ export default function QualityView({ language, code, onLoadSecurityDemo }) {
         return () => {
             cancelled = true;
         };
-    }, [taintMermaid]);
+    }, [taintMermaid, theme]);
 
     function runCheck() {
         setReloadKey((k) => k + 1);
