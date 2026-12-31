@@ -455,7 +455,10 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify, theme = "dark" 
                 </div>
                 {crossTaintSvg && (
                   <div className="p-3 rounded-xl bg-[#09111f] border border-slate-800/80 overflow-x-auto flex justify-center">
-                    <div className="rx-mermaid-stage" dangerouslySetInnerHTML={{ __html: crossTaintSvg }} />
+                    <div
+                      className="rx-mermaid-stage rx-fade-up w-full flex justify-center"
+                      dangerouslySetInnerHTML={{ __html: crossTaintSvg }}
+                    />
                   </div>
                 )}
               </div>
@@ -507,26 +510,26 @@ export default function RepoAnalyzerView({ onOpenFile, onNotify, theme = "dark" 
               <table className="w-full text-xs">
                 <thead className="bg-[#09111f] font-mono text-[10px] uppercase tracking-wider text-slate-400 text-left">
                   <tr>
-                    <th className="py-2.5 px-3 font-medium">File</th>
-                    <th className="py-2.5 px-2 font-medium">Lang</th>
-                    <th className="py-2.5 px-2 font-medium">Err</th>
-                    <th className="py-2.5 px-2 font-medium">Warn</th>
-                    <th className="py-2.5 px-2 font-medium">Smells</th>
-                    <th className="py-2.5 px-2 font-medium">Taint</th>
-                    <th className="py-2.5 px-2 font-medium">Grade</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Action</th>
+                    <th className="py-2.5 px-2.5 font-medium">File</th>
+                    <th className="py-2.5 px-1.5 font-medium">Lang</th>
+                    <th className="py-2.5 px-1.5 font-medium">Err</th>
+                    <th className="py-2.5 px-1.5 font-medium">Warn</th>
+                    <th className="py-2.5 px-1.5 font-medium">Smells</th>
+                    <th className="py-2.5 px-1.5 font-medium">Taint</th>
+                    <th className="py-2.5 px-1.5 font-medium">Grade</th>
+                    <th className="py-2.5 px-3 font-medium text-right whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {report.files.map((f) => (
                     <tr key={f.path} className="hover:bg-cyan-500/[0.04] transition-colors">
-                      <td className="py-2.5 px-3 font-mono text-slate-200">{f.path}</td>
-                      <td className="py-2.5 px-2 font-mono uppercase text-slate-400">{f.language}</td>
-                      <td className="py-2.5 px-2 font-mono text-rose-300">{f.error_count}</td>
-                      <td className="py-2.5 px-2 font-mono text-amber-300">{f.warning_count}</td>
-                      <td className="py-2.5 px-2 font-mono text-indigo-300">{f.smell_count}</td>
-                      <td className="py-2.5 px-2 font-mono text-cyan-300">{f.taint_count}</td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 font-mono text-slate-200">{f.path}</td>
+                      <td className="py-2.5 px-1.5 font-mono uppercase text-slate-400">{f.language}</td>
+                      <td className="py-2.5 px-1.5 font-mono text-rose-300">{f.error_count}</td>
+                      <td className="py-2.5 px-1.5 font-mono text-amber-300">{f.warning_count}</td>
+                      <td className="py-2.5 px-1.5 font-mono text-indigo-300">{f.smell_count}</td>
+                      <td className="py-2.5 px-1.5 font-mono text-cyan-300">{f.taint_count}</td>
+                      <td className="py-2.5 px-1.5 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded-md border font-mono font-bold ${gradeColor(f.grade)}`}>
                           {f.grade} ({f.score})
                         </span>
